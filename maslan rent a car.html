@@ -1,0 +1,2899 @@
+<!DOCTYPE html><!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rent A Car & Filo Yönetim Paneli</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root {
+            --sidebar-width: 280px;
+            --primary-dark: #1e293b;
+            --secondary-dark: #0f172a;
+            --accent-blue: #2563eb;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: #f1f5f9;
+            overflow-x: hidden;
+        }
+        /* Giriş Ekranı */
+        #login-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .login-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 30px;
+            width: 100%;
+            max-width: 390px;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.35);
+        }
+        /* Sidebar */
+        #sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: var(--secondary-dark);
+            color: #fff;
+            overflow-y: auto;
+            z-index: 1040;
+            transition: transform 0.25s ease;
+        }
+        #sidebar::-webkit-scrollbar { width: 6px; }
+        #sidebar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 1035;
+        }
+        .sidebar-backdrop.show { display: block; }
+        .brand-box {
+            padding: 16px 20px;
+            background: var(--primary-dark);
+            font-weight: 700;
+            font-size: 1.08rem;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .menu-search {
+            padding: 10px 15px;
+            background: var(--secondary-dark);
+            border-bottom: 1px solid #1e293b;
+        }
+        .menu-search input {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #fff;
+            font-size: 0.85rem;
+        }
+        .menu-search input::placeholder { color: #64748b; }
+        .menu-search input:focus { background: #1e293b; color: #fff; box-shadow: none; border-color: var(--accent-blue); }
+
+        .nav-category { border-bottom: 1px solid #1e293b; }
+        .nav-category-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: #e2e8f0;
+            padding: 10px 18px;
+            text-align: left;
+            font-size: 0.88rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .nav-category-btn:hover { background: #1e293b; color: #fff; }
+        .nav-category-btn i.cat-icon { width: 22px; color: #38bdf8; }
+        .submenu { display: none; background: #0b1120; padding: 5px 0; }
+        .submenu.open { display: block; }
+        .submenu-item {
+            display: block;
+            padding: 7px 18px 7px 42px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: 0.15s;
+            border-left: 3px solid transparent;
+        }
+        .submenu-item:hover, .submenu-item.active {
+            color: #fff;
+            background: #1e293b;
+            border-left-color: var(--accent-blue);
+        }
+        .submenu-divider { height: 1px; background: #1e293b; margin: 4px 20px 4px 42px; }
+
+        /* Ana İçerik */
+        #main-content {
+            margin-left: var(--sidebar-width);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: margin-left 0.25s ease;
+        }
+        .topbar {
+            background: #fff;
+            padding: 12px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 900;
+        }
+        .content-body { padding: 18px; flex: 1; }
+        .stat-card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            transition: transform 0.15s;
+            height: 100%;
+        }
+        .stat-card.clickable { cursor: pointer; }
+        .stat-card.clickable:hover { transform: translateY(-2px); border-color: var(--accent-blue); }
+        .card-panel {
+            background: #fff;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            padding: 18px;
+        }
+        .table th {
+            background-color: #f8fafc;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            color: #475569;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .table td { font-size: 0.86rem; vertical-align: middle; }
+
+        /* Responsive Kurallar */
+        @media (max-width: 991.98px) {
+            #sidebar {
+                transform: translateX(-100%);
+            }
+            #sidebar.open {
+                transform: translateX(0);
+            }
+            #main-content {
+                margin-left: 0;
+            }
+            .content-body {
+                padding: 12px;
+            }
+            .card-panel {
+                padding: 14px;
+            }
+        }
+
+        /* Gelişmiş Form Sekmeleri */
+        .erp-tabs {
+            border-bottom: 2px solid #e2e8f0;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .erp-tabs .nav-link {
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.83rem;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+            padding: 9px 14px;
+            background: #f8fafc;
+            transition: 0.15s;
+        }
+        .erp-tabs .nav-link:hover {
+            color: #1e293b;
+            background: #e2e8f0;
+        }
+        .erp-tabs .nav-link.active {
+            background: #2563eb;
+            color: #fff;
+            border-color: #2563eb;
+        }
+
+        /* Araç Çalışma Takvimi */
+        .gantt-wrapper {
+            overflow-x: auto;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+        }
+        .gantt-table {
+            border-collapse: collapse;
+            width: 100%;
+            min-width: 1050px;
+        }
+        .gantt-table th, .gantt-table td {
+            border: 1px solid #e2e8f0;
+            text-align: center;
+            padding: 0;
+            height: 44px;
+            font-size: 0.76rem;
+        }
+        .gantt-car-col {
+            width: 220px;
+            min-width: 220px;
+            text-align: left !important;
+            padding: 6px 10px !important;
+            background: #f8fafc;
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            font-weight: 600;
+        }
+        .gantt-day-cell {
+            width: 30px;
+            min-width: 30px;
+            position: relative;
+        }
+        .gantt-bar-rent {
+            background: #2563eb;
+            color: #fff;
+            height: 26px;
+            line-height: 26px;
+            margin: 8px 0;
+            font-size: 0.7rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0 4px;
+            border-radius: 3px;
+        }
+        .gantt-bar-rez {
+            background: #f59e0b;
+            color: #000;
+            height: 26px;
+            line-height: 26px;
+            margin: 8px 0;
+            font-size: 0.7rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0 4px;
+            border-radius: 3px;
+        }
+        .gantt-bar-late { background: #dc2626 !important; color: #fff !important; }
+        .gantt-bar-closed { background: #64748b !important; color: #fff !important; }
+        .gantt-today-col { background-color: #fef9c3 !important; }
+
+        .blink-badge { animation: blinker 1.5s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.4; } }
+    </style>
+</head>
+<body>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
+
+<!-- GİRİŞ EKRANI -->
+<div id="login-screen">
+    <div class="login-card">
+        <div class="text-center mb-4">
+            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width:54px;height:54px;">
+                <i class="fa-solid fa-car-side fs-4"></i>
+            </div>
+            <h5 class="fw-bold mb-0">RENT A CAR & FİLO ERP</h5>
+            <small class="text-muted">Yönetim Paneli Girişi (Varsayılan: master / 1234)</small>
+        </div>
+        <form onsubmit="handleLogin(event)">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Kullanıcı Adı</label>
+                <input type="text" id="loginUser" class="form-control" value="master" autocomplete="username" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Şifre</label>
+                <input type="password" id="loginPass" class="form-control" value="1234" autocomplete="current-password" required>
+            </div>
+            <div id="loginError" class="alert alert-danger py-2 small d-none">Kullanıcı adı veya şifre hatalı.</div>
+            <button type="submit" class="btn btn-primary w-100 fw-bold py-2">Giriş Yap</button>
+        </form>
+    </div>
+</div>
+
+<!-- SOL MENÜ -->
+<nav id="sidebar">
+    <div class="brand-box">
+        <span style="cursor:pointer;" onclick="loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli'); toggleMobileSidebar(false);"><i class="fa-solid fa-car-side text-primary me-2"></i>RENT A CAR ERP</span>
+        <button class="btn btn-sm btn-outline-light d-lg-none py-0 px-2" onclick="toggleMobileSidebar(false)"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="px-3 py-2 bg-dark border-bottom border-secondary d-flex justify-content-between align-items-center">
+        <div class="small">
+            <div class="text-white fw-bold" id="activeUserDisplay">-</div>
+            <span class="badge bg-info text-dark" style="font-size:0.7rem;" id="activeRoleDisplay">-</span>
+        </div>
+        <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="logout()" title="Oturumu Kapat"><i class="fa-solid fa-right-from-bracket"></i></button>
+    </div>
+    <div class="menu-search">
+        <input type="text" id="menuSearchInput" class="form-control form-control-sm" placeholder="Menüde hızlı ara..." onkeyup="filterMenu()">
+    </div>
+    <div class="p-2">
+        <a class="submenu-item active rounded ps-3" onclick="loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli', 'Ana Sayfa', this)">
+            <i class="fa-solid fa-gauge-high me-2 text-info"></i> Ana Sayfa / Kontrol Paneli
+        </a>
+        <a class="submenu-item rounded ps-3" onclick="loadPage('arac_calisma_takvimi', 'Araç Çalışma Takvimi', 'Araçlar', this)">
+            <i class="fa-solid fa-calendar-week me-2 text-warning"></i> Araç Çalışma Takvimi
+        </a>
+        <a class="submenu-item rounded ps-3" onclick="openAI()"><i class="fa-solid fa-robot me-2" style="color:#a78bfa"></i> Yapay Zeka Asistanı</a>
+    </div>
+    <div id="sidebar-menu-container"></div>
+</nav>
+
+<!-- SAĞ ANA İÇERİK -->
+<div id="main-content">
+    <div class="topbar">
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-dark d-lg-none" onclick="toggleMobileSidebar()" title="Menü">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div>
+                <h5 class="mb-0 fw-bold text-dark" id="page-title">Ana Sayfa / Kontrol Paneli</h5>
+                <small class="text-muted" id="page-breadcrumb">Ana Sayfa / Genel Durum</small>
+            </div>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <button class="btn btn-sm btn-dark fw-semibold" onclick="loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli')"><i class="fa-solid fa-house me-1"></i> Ana Sayfa</button>
+            <button class="btn btn-sm btn-outline-dark" onclick="loadPage('arac_calisma_takvimi', 'Araç Çalışma Takvimi', 'Araçlar')"><i class="fa-solid fa-calendar-week me-1"></i> Çalışma Takvimi</button>
+            <button class="btn btn-sm btn-primary" onclick="loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira')"><i class="fa-solid fa-file-signature me-1"></i> Yeni Kira</button>
+            <button class="btn btn-sm btn-success" onclick="loadPage('yeni_rezervasyon', 'Yeni Rezervasyon', 'Rezervasyon')"><i class="fa-solid fa-calendar-plus me-1"></i> Yeni Rez.</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="loadPage('tum_araclar', 'Tüm Araçlar & Filo Arama', 'Araçlar')"><i class="fa-solid fa-car me-1"></i> Araçlar</button>
+            <button class="btn btn-sm fw-semibold text-white" style="background:#7c3aed" onclick="openAI()"><i class="fa-solid fa-robot me-1"></i> Yapay Zeka</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="exportBackup()" title="Verileri Yedekle"><i class="fa-solid fa-download"></i></button>
+            <button class="btn btn-sm btn-outline-danger master-only" onclick="resetSystem()" title="Tüm Verileri Sıfırla"><i class="fa-solid fa-trash"></i></button>
+        </div>
+    </div>
+
+    <div class="content-body" id="app-workspace"></div>
+</div>
+
+<!-- ARACI BOŞA ALMA MODALI -->
+<div class="modal fade" id="closeKiraModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h6 class="modal-title fw-bold"><i class="fa-solid fa-key me-2"></i>Kira Sözleşmesini Kapat & Aracı Boşa Al</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form onsubmit="confirmCloseKira(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="closeKiraId">
+                    <div class="alert alert-info py-2 small" id="closeKiraInfo"></div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Gerçekleşen Dönüş Tarihi *</label>
+                            <input type="date" id="closeDonusTarih" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Dönüş KM *</label>
+                            <input type="number" id="closeDonusKm" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Dönüş Yakıt Durumu</label>
+                            <select id="closeYakit" class="form-select">
+                                <option>Çıkış ile Aynı</option><option>Full (8/8)</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Boş</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Ekstra Ücret / Hasar / HGS (₺)</label>
+                            <input type="number" id="closeEkstraUcret" class="form-control" value="0">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Teslim Alma Notu</label>
+                            <input type="text" id="closeNot" class="form-control" placeholder="Teslim notu...">
+                            <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="closeKabis" checked><label class="form-check-label small fw-bold" for="closeKabis">KABİS çıkış bildirimini de kapat</label></div>
+                            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="closeFatura"><label class="form-check-label small fw-bold text-success" for="closeFatura">E-Fatura / E-Arşiv kesildi olarak işaretle</label></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-success btn-sm fw-bold"><i class="fa-solid fa-check me-1"></i> Sözleşmeyi Kapat ve Boşa Al</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bildirim Toast -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 10000;">
+    <div id="liveToast" class="toast align-items-center text-bg-success border-0" role="alert">
+        <div class="d-flex">
+            <div class="toast-body" id="toastMessage">İşlem başarılı!</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ==========================================
+// 1. VERİTABANI, ŞİFRE YÖNETİMİ VE 81 ARAÇ FİLO
+// ==========================================
+const DB_KEY = 'rentacar_erp_db_v6';
+const SESSION_KEY = 'rentacar_erp_session_v6';
+let currentUser = null;
+let cikanDonenRange = 'bugun';
+let pendingRezForKira = null;
+let showPasswordsInTable = true;
+
+const nowDate = new Date();
+let calendarYear = nowDate.getFullYear();
+let calendarMonth = nowDate.getMonth();
+
+function toggleMobileSidebar(forceState) {
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    const open = typeof forceState === 'boolean' ? forceState : !sb.classList.contains('open');
+    sb.classList.toggle('open', open);
+    bd.classList.toggle('show', open);
+}
+
+const KADEME_SEVIYE = {
+    "Master": 100,
+    "Şube Müdürü": 60,
+    "Kiralama Personeli": 40,
+    "Muhasebe": 40,
+    "Saha / Vale": 20
+};
+
+function getKademeSeviye(kademe) { return KADEME_SEVIYE[kademe] || 10; }
+function isMasterUser(user) { return !!user && getKademeSeviye(user.kademe) >= 100; }
+
+function getTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function addDaysStr(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// ==========================================
+// FİLO LİSTESİ (81 araç) - Plaka|Marka Model|Yakıt|Vites|SIPP|Motor No|Şasi No
+// ==========================================
+const ARAC_SEED_V = 'filo81-v6';
+const ARAC_SEED = `
+06BL0234|BMW X5|Dizel|Otomatik|BMW-X5-OTOMATİK-DİZEL|20696446|WBAFF41047LZ05443
+07CBM119|Honda City|Benzin|Otomatik|HONDA-CITY-OTOMATİK-BENZİN||
+08AAN698|Renault Taliant|Benzin|Manuel|RENAULT-TALIANT-MANUEL-BENZİN|B4DH419R026500|VF1RJF00267358948
+09AHD326|Peugeot 5008|Dizel|Otomatik|PEUGEOT-5008-OTOMATİK-DİZEL|10JBHY3022540|VF3MCBHZWHL001616
+26AFR039|Dacia Sandero Stepway|Benzin|Manuel|DACİA-SANDERO-MANUEL-BENZİN|H4DE470D162534|UU1DJF00X69232173
+34BCC438|Peugeot 5008|Dizel|Otomatik|PEUGEOT-5008-OTOMATİK-DİZEL|M9R B 3117686|VF1MCEHZWH1071896
+34BDJ543|Hyundai i20|Benzin|Otomatik|HYUNDAI-I20-OTOMATİK-BENZİN|G4LCHU908781|NLHB151CBJZ432955
+34BYT453|Renault Clio|Dizel|Otomatik|RENAULT-CLİO-OTOMATİK-DİZEL|K9KE629R036016|VF15R436D62276875
+34DPK545|Dacia Sandero|Benzin|Otomatik|DACIA-SANDERO-BENZİNLİ-MANUEL|H4BG412D130258|UU1B5220166561234
+34FBF546|Dacia Sandero|Benzin|Otomatik|DACIA-SANDERO-BENZİNLİ-MANUEL|H4DE470D067086|UU1DJF00067442499
+34GRZ518|Toyota Yaris|Benzin|Otomatik|TOYOTA-YARİS-OTOMATİK-BENZİN|2NR7044137|VNKKG3D340A042991
+34GSF921|Dacia Sandero|Benzin|Manuel|DACİA-SANDERO-MANUEL-BENZİN|B4DH419R074885|UU1DJF00669470019
+34HYH788|Honda City|Benzin|Otomatik|HONDA-CITY-OTOMATİK-BENZİN||
+34PZE712|DS DS 4|Benzin|Otomatik|DS Automobiles DS 4||
+34RBR361|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN||
+34SK9640|Dacia Duster|Dizel|Otomatik|DACİA-DUSTER-OTOMATİK-DİZEL|K9KG667R004457|UU1HSDJ9P57775450
+35BHR424|Renault Taliant|Benzin|Manuel|RENAULT-TALIANT-MANUEL-BENZİN|B4DH419R026132|VF1RJF00267358951
+37ACL102|Peugeot 301|Benzin|Manuel|PEUGEOT-301-MANUEL-BENZİN|10XVA70360177|VF3DDHMRPKJ729699
+3800138|Hyundai i20|Dizel|Manuel|HYUNDAI-I20-OTOMATİK-BENZİN||
+38ABK681|Dacia Lodgy 7K|Dizel|Manuel|DACİA LODGY 7 kişilik|K9KC612D168032|UU1JSDDL551319793
+38ABZ209|Fiat Fiorino|Dizel|Manuel|FIAT-FIORINO-MANUEL-DİZEL|330A10006873055|NM422500006N32398
+38ABZ442|Fiat Egea|Benzin|Manuel|FIAT-EGEA-MANUEL-BENZİN|843A10004185689|NM435600006N15997
+38ABZ476|Fiat Fiorino|Dizel|Manuel|FIAT-FIORINO-MANUEL-DİZEL|10Z1AE0206028|W0V7D9EB6R4094546
+38ADG639|Dacia Sandero Stepway|Dizel|Manuel|DACİA-SANDERO-MANUEL-DİZEL|K9KC612D367176|UU15SDCLC56292289
+38ADU412|Dacia Sandero|Dizel|Manuel|DACİA-SANDERO-MANUEL-DİZEL|K9KC612D352035|UU15SDCLC55892944
+38AEU503|Mercedes Vito|Dizel|Manuel|MERCEDES-VİTO-MANUEL-DİZEL||
+38AEY435|Fiat Egea Sedan|Benzin|Manuel|FIAT-EGEA-MANUEL-BENZİN|843A10002824312|ZFA35600006U36684
+38AGC733|Dacia Lodgy 7|Dizel|Manuel|DACİA-LODGY-7 kişilik|K9KC612D083160|UU1JSDDL549804584
+38AGN370|Dacia Sandero|Dizel|Manuel|DACİA-SANDERO-MANUEL-DİZEL|K9KC612D386120|UU15SDCLC56915384
+38AGP650|Peugeot 301|Dizel|Manuel|PEUGEOT-301-MANUEL-DİZEL|10JBFM0282458|VF3DD9HP0HJ584128
+38AGU725|Dacia Lodgy 5K|Dizel|Manuel|DACİA LODGY 5 Kişilik|K9KC612D216460|UU1JSDCL551891778
+38AHB947|Peugeot 301|Dizel|Manuel|PEUGEOT-301-MANUEL-DİZEL|10JBHA0305578|VF3DDBHY6LJ565095
+38AHC229|Peugeot 301|Dizel|Manuel|PEUGEOT-301-MANUEL-DİZEL|10JBHA3321985|VF3DDBHY6JJ620651
+38AHC652|Fiat Egea|Benzin|Manuel|FIAT-EGEA-MANUEL-BENZİN|843A10002823265|ZFA35600006U37125
+38AHC888|Renault Megane|Dizel|Otomatik|RENAULT-MEGANE-OTOMATİK-DİZEL|K9KG657R012306|VF1RFB00957713607
+38AHK403|Dacia Duster|Benzin|Otomatik|DACİA-DUSTER-OTOMATİK-BENZİN|H5HE490D194981|VF1HJD20568504735
+38AHN495|Renault Taliant|Benzin|Manuel|RENAULT-TALIANT-MANUEL-BENZİN|B4DH419R037905|VF1RJF00467831734
+38AIA027|Dacia Jogger|Benzin|Manuel|DACİA JOGGER-BENZİNLİ-MANUEL|H5DC490D038602|UU1DJF00670336889
+38AIA028|Dacia Jogger|Benzin|Manuel|DACİA JOGGER-BENZİNLİ-MANUEL|H5DC490D039788|UU1DJF00470336812
+38AID130|Renault Trafic|Dizel|Otomatik|RENAULT TRAFİC|M9RZ717C093869|VF1JL000670108742
+38AIF811|Dacia Sandero|LPG|Manuel|DACİA-SANDERO-MANUEL-BENZİN|H4DF480D214962|UU1DJF00470720010
+38AIF812|Dacia Jogger|Benzin|Manuel|DACİA JOGGER-BENZİNLİ-MANUEL|H4DF480U255773|UU1DJF00470708407
+38AIN111|Fiat Egea Cross|Benzin|Manuel|FIAT-EGEA-CROSS-MANUEL-BENZİN|843A10003006318|NM435600006Z73964
+38AIN588|Fiat Egea Cross|Benzin|Manuel|FIAT-EGEA-CROSS-MANUEL-BENZİN|843A10003000651|NM435600006Z70639
+38AIR678|Fiat Egea Cross|Benzin|Manuel|FIAT-EGEA-CROSS-MANUEL-BENZİN|843A10003009682|NM435600006Z79680
+38AIY149|Fiat Fiorino|LPG|Manuel|FIAT-FIORINO-MANUEL-BENZİN|350A10009778987|NM42250000U006865
+38AIY181|Peugeot 301|Dizel|Manuel|PEUGEOT-301-MANUEL-DİZEL|10JBFM0300493|VF3DD9HP0HJ774515
+38AIY745|Fiat Fiorino|LPG|Manuel|FIAT-FIORINO-MANUEL-BENZİN|350A10009780083|NM42250000U019450
+38AIY752|Fiat Fiorino|LPG|Manuel|FIAT-FIORINO-MANUEL-BENZİN|350A10009779569|NM42250000U007902
+38AJV785|Seat Ibiza|Benzin|Manuel|SEAT İBİZA-BENZİN-MANUEL|DSG112512|VSSZZZKJZR189887
+38AJZ757|Honda City|Benzin|Otomatik|HONDA-CITY-OTOMATİK-BENZİN|L15ZD2116066|MAKGN2690P4408457
+38AKA851|Honda City|Benzin|Otomatik|HONDA-CITY-OTOMATİK-BENZİN|L15ZD2115269|MAKGN2690P4407673
+38AKA852|Honda City|Benzin|Otomatik|HONDA-CITY-OTOMATİK-BENZİN|L15ZD2116135|MAKGN2690P4408534
+38AKA931|Honda City|Benzin|Otomatik|HONDA-CITY-OTOMATİK-BENZİN|L15ZD2115347|MAKGN2690P4407747
+38AKB090|Opel Crossland|Benzin|Otomatik|OPEL-CROSSLAND-OTOMATİK-BENZİN|10Z1AE0204855|W0V7D9EB5R4063933
+38AKC706|Opel Crossland|Benzin|Otomatik|OPEL-CROSSLAND-OTOMATİK-BENZİN|10Z1AE0204513|W0V7D9EB9R4063935
+38AKE538|Fiat Fiorino|Benzin|Manuel|FIAT-FIORINO-MANUEL-BENZİN|350A10009795953|NM42250000U167366
+38AKE539|Fiat Fiorino|Benzin|Manuel|FIAT-FIORINO-MANUEL-BENZİN|350A10009796099|NM42250000U168343
+38AKJ104|Opel Crossland|Benzin|Otomatik|OPEL-CROSSLAND-OTOMATİK-BENZİN|10Z1AE0206037|W0V7D9EB6R4094558
+38AKJ113|Opel Crossland|Benzin|Otomatik|OPEL-CROSSLAND-OTOMATİK-BENZİN|10Z1AE0210494|W0V7D9EB9R4089662
+38AKL757|Renault Megane|Benzin|Manuel|RENAULT-MEGANE-MANUEL-BENZİN|H4MD738R237442|VF1RFB00664311207
+38AOB391|Peugeot Traveller|Dizel|Otomatik|PEUGEOT-TRAVELLER 8+1-OTOMATİK-DİZEL|101BAW4072746|VF3VKEHZ3SZ038634
+38AOB399|Peugeot Expert Traveller|Dizel|Otomatik|PEUGEOT-TRAVELLER 8+1-OTOMATİK-DİZEL|101BAW4072409|VF3VKEHZ3SZ040741
+38AOC513|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2415945|VR7BDHNS0SE042970
+38AOC514|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2416653|VR7BDHNS4SE045807
+38AOC515|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2422026|VR7BDHNS5SE046576
+38AOC516|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2422493|VR7BDHNS6SE046506
+38AOC517|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2423597|VR7BDHNS9SE046032
+38AOC518|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2423721|VR7BDHNS0SE046694
+38AOC707|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN|10XVBB2423807|VR7BDHNS2SE046695
+38AOC708|Citroen C4X|Benzin|Otomatik|CITROEN-C4X-OTOMATİK-BENZİN||
+38ARM280|Dacia Sandero|Benzin|Manuel|DACIA-SANDERO-BENZİNLİ-MANUEL|IN958567|
+38ARM281|Dacia Sandero|Benzin|Manuel|DACIA-SANDERO-BENZİNLİ-MANUEL|IN958568|
+38ASC982|BMW i8|Elektrik|Otomatik|Porsche||
+38BM498|Hyundai Elantra|Dizel|Manuel|HYUNDAİ-ELANTRA-MANUEL-DİZEL|D4FBFU517530|KMHDH41UAFU509635
+42APC612|Dacia Jogger|LPG|Manuel|DACİA JOGGER-BENZİNLİ-MANUEL|H4DF480U194039|UU1DJF00070303046
+46AFR322|Renault Megane|Benzin|Manuel|RENAULT-MEGANE-MANUEL-BENZİN|H5HE490D024689|VF1RFB00866854868
+53ACH272|Renault Clio|Benzin|Manuel|RENAULT CLIO BENZİN MANUEL|H4BG412D099254|VF1R9800064791125
+58JA057|Peugeot Partner Tepee|Dizel|Manuel|PEUGEOT-TRAVELLER 8+1-OTOMATİK-DİZEL||
+64ABN598|Peugeot 301|Dizel|Manuel|PEUGEOT-301-MANUEL-DİZEL|10JBHA0319783|VF3DDBHY6JJ620688
+66ABG754|Fiat Egea Sedan|LPG|Manuel|FIAT-EGEA-MANUEL-BENZİN|843A10002643527|NM435600006P13887
+`;
+
+function buildAraclar() {
+    return ARAC_SEED.split('\n').map(s => s.trim()).filter(Boolean).map((ln, i) => {
+        const [plaka, mm, yakit, vites, sipp, motorNo, sasiNo] = ln.split('|');
+        const sp = mm.indexOf(' ');
+        return {
+            id: 'f' + (i + 1), plaka, marka: mm.slice(0, sp), model: mm.slice(sp + 1), yil: '2024',
+            grup: sipp, sipp, yakit, vites, renk: '', sasiNo, motorNo,
+            km: 0, gunlukFiyat: 0, haftalikFiyat: 0, aylikFiyat: 0, sube: 'Merkez',
+            trafikSigortaBitis: '', kaskoBitis: '', muayeneBitis: '', mtvDurum: '', durum: 'Boş'
+        };
+    });
+}
+
+function createDefaultDB() {
+    return {
+        araclar: buildAraclar(),
+        aracSeedV: ARAC_SEED_V,
+        kiralar: [],
+        rezervasyonlar: [],
+        cariler: [],
+        sigortalar: [],
+        servisler: [],
+        filo: [],
+        lastikler: [],
+        giderler: [],
+        digerIslemler: [],
+        tanimlamalar: [],
+        personeller: [],
+        kullanicilar: [
+            {
+                id: '1',
+                adSoyad: 'Master Yönetici',
+                kullaniciAdi: 'master',
+                sifre: '1234',
+                kademe: 'Master',
+                sube: 'Merkez',
+                durum: 'Aktif'
+            }
+        ]
+    };
+}
+
+function getDB() {
+    const raw = localStorage.getItem(DB_KEY);
+    if (!raw) {
+        const fresh = createDefaultDB();
+        saveDB(fresh);
+        return JSON.parse(JSON.stringify(fresh));
+    }
+    const d = JSON.parse(raw);
+    if (!Array.isArray(d.araclar) || d.araclar.length < 81 || d.aracSeedV !== ARAC_SEED_V) {
+        d.araclar = buildAraclar();
+        d.aracSeedV = ARAC_SEED_V;
+        saveDB(d);
+    }
+    if (!Array.isArray(d.kullanicilar) || d.kullanicilar.length === 0) {
+        d.kullanicilar = createDefaultDB().kullanicilar;
+        saveDB(d);
+    }
+    return d;
+}
+
+function saveDB(db) {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+function showToast(msg, type = 'success') {
+    const toastEl = document.getElementById('liveToast');
+    toastEl.className = `toast align-items-center text-bg-${type} border-0`;
+    document.getElementById('toastMessage').innerText = msg;
+    new bootstrap.Toast(toastEl).show();
+}
+
+// ==========================================
+// 2. GİRİŞ VE OTURUM YÖNETİMİ
+// ==========================================
+function activateSession(user) {
+    currentUser = user;
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: user.id }));
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('activeUserDisplay').innerText = user.adSoyad || user.kullaniciAdi;
+    document.getElementById('activeRoleDisplay').innerText = user.kademe;
+    applyRolePermissions();
+    loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
+}
+
+function verifyUserPassword(user, enteredPass) {
+    if (typeof user.sifre === 'string') {
+        return user.sifre === enteredPass;
+    }
+    // Eski hash kayıtları için geriye dönük kontrol (varsayılan 1234)
+    return enteredPass === '1234';
+}
+
+function handleLogin(e) {
+    e.preventDefault();
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value;
+    const db = getDB();
+
+    const found = db.kullanicilar.find(x =>
+        x.kullaniciAdi.toLowerCase() === u.toLowerCase() &&
+        verifyUserPassword(x, p) &&
+        x.durum !== 'Pasif'
+    );
+
+    if (found) {
+        document.getElementById('loginError').classList.add('d-none');
+        activateSession(found);
+        showToast(`Giriş yapıldı: ${found.kullaniciAdi}`);
+    } else {
+        document.getElementById('loginError').classList.remove('d-none');
+    }
+}
+
+function logout() {
+    localStorage.removeItem(SESSION_KEY);
+    currentUser = null;
+    document.getElementById('loginUser').value = 'master';
+    document.getElementById('loginPass').value = '1234';
+    document.getElementById('login-screen').style.display = 'flex';
+}
+
+function applyRolePermissions() {
+    if (!currentUser) return;
+    const master = isMasterUser(currentUser);
+    document.querySelectorAll('.master-only').forEach(el => {
+        el.style.display = master ? '' : 'none';
+    });
+}
+
+// ==========================================
+// 3. MENÜ AĞACI (Kullanıcılar & Yetkiler Tek Seçenek)
+// ==========================================
+const menuTree = [
+    {
+        title: "Araçlar", icon: "fa-car",
+        items: [
+            { id: "arac_calisma_takvimi", label: "Araç Çalışma Takvimi" },
+            { id: "arac_listesi", label: "Araç Listesi" },
+            { id: "yeni_arac", label: "Yeni Araç" },
+            { divider: true },
+            { id: "bos_araclar", label: "Boş Araçlar" },
+            { id: "tum_araclar", label: "Tüm Araçlar" },
+            { id: "detayli_arac_listesi", label: "Detaylı Araç Listesi" },
+            { id: "arac_park_durumu", label: "Araç Park Durumu" },
+            { id: "arac_gunluk_durum", label: "Araç Günlük Durum" },
+            { id: "arac_satis_hesaplama", label: "Araç Satış Hesaplama" },
+            { id: "arac_hareket_raporu", label: "Araç Hareket Raporu" },
+            { id: "tarih_arac_raporu", label: "Tarih Araç Raporu" },
+            { id: "km_detay_listesi", label: "KM Detay Listesi" }
+        ]
+    },
+    {
+        title: "Kira", icon: "fa-key",
+        items: [
+            { id: "tum_sozlesmeler", label: "Tüm Sözleşmeler" },
+            { id: "kiradaki_araclar", label: "Kiradaki Araçlar" },
+            { id: "kapali_sozlesmeler", label: "Kapalı Sözleşmeler" },
+            { id: "donusu_gecikenler", label: "Dönüşü Gecikenler" },
+            { id: "faturasi_kesilmeyenler", label: "Faturası Kesilmeyenler" },
+            { id: "bugun_cikanlar", label: "Bugün Çıkanlar" },
+            { id: "bugun_donecekler", label: "Bugün Dönecekler" },
+            { id: "bugun_donenler", label: "Bugün Dönenler" },
+            { id: "kabis_raporu", label: "Kabis Raporu" },
+            { id: "kabis_islem_raporu", label: "Kabis İşlem Raporu" },
+            { id: "kabis_kontrol", label: "Kabis Kontrol" },
+            { id: "yeni_kira", label: "Yeni Kira" }
+        ]
+    },
+    {
+        title: "Rezervasyon", icon: "fa-calendar-check",
+        items: [
+            { id: "rezervasyon_listesi", label: "Rezervasyon Listesi" },
+            { id: "acik_rezervasyonlar", label: "Açık Rezervasyonlar" },
+            { id: "bugunku_rezervasyonlar", label: "Bugünkü Rezervasyonlar" },
+            { id: "rez_kaynak_raporu", label: "Rez. Kaynak Raporu" },
+            { id: "yeni_rezervasyon", label: "Yeni Rezervasyon" },
+            { id: "musaitlik_fiyat_verme", label: "Müsaitlik-Fiyat Verme" },
+            { id: "talep_listesi", label: "Talep Listesi" }
+        ]
+    },
+    {
+        title: "Sigorta & Kasko", icon: "fa-shield-halved",
+        items: [
+            { id: "sigorta_kasko_yonetimi", label: "Sigorta & Kasko Poliçe Listesi" },
+            { id: "yeni_sigorta_kasko", label: "Yeni Sigorta / Kasko Gir" }
+        ]
+    },
+    {
+        title: "Cariler", icon: "fa-users",
+        items: [
+            { id: "cari_listesi", label: "Cari Listesi" },
+            { id: "yeni_bireysel_cari", label: "Yeni Bireysel Cari" },
+            { id: "yeni_kurumsal_cari", label: "Yeni Kurumsal Cari" },
+            { id: "yeni_servis_carisi", label: "Yeni Servis Carisi" },
+            { divider: true },
+            { id: "genel_borc_alacak", label: "Genel Borç & Alacak" },
+            { id: "yaslandirma_raporu", label: "Yaşlandırma Raporu" },
+            { id: "hesap_extresi", label: "Hesap Extresi" },
+            { id: "extre_ozeti", label: "Extre Özeti" },
+            { id: "musteri_listesi", label: "Müşteri Listesi" }
+        ]
+    },
+    {
+        title: "Servis & Bakım", icon: "fa-wrench",
+        items: [
+            { id: "servis_bakim_listesi", label: "Servis & Bakım Listesi" },
+            { id: "yeni_servis_bakim", label: "Yeni Servis & Bakım" },
+            { id: "periyodik_km_sinirlari", label: "Periyodik Km Sınırları" },
+            { id: "periyodik_servis_raporu", label: "Periyodik Servis Raporu" }
+        ]
+    },
+    {
+        title: "Baf & Satış İşlemleri", icon: "fa-handshake",
+        items: [
+            { id: "baf_listesi", label: "Baf Listesi" },
+            { id: "yeni_baf_islemi", label: "Yeni Baf İşlemi" },
+            { divider: true },
+            { id: "satis_listesi", label: "Satış Listesi" },
+            { id: "yeni_arac_satis", label: "Yeni Araç Satış" }
+        ]
+    },
+    {
+        title: "Filo İşlemleri", icon: "fa-truck-fast",
+        items: [
+            { id: "filo_sozlesmeleri", label: "Filo Sözleşmeleri" },
+            { id: "arac_siparis_listesi", label: "Araç Siparis Listesi" },
+            { id: "arac_siparis_detayi", label: "Araç Siparis Detayı" },
+            { id: "maliyet_teklif_listesi", label: "Maliyet Teklif Listesi" },
+            { id: "yeni_filo_kiralama", label: "Yeni Filo Kiralama" },
+            { id: "yeni_siparis", label: "Yeni Sipariş" },
+            { id: "maliyet_hesaplama", label: "Maliyet Hesaplama" },
+            { id: "teklif_listesi", label: "Teklif Listesi" },
+            { id: "yeni_teklif", label: "Yeni Teklif" },
+            { id: "teklif_raporu", label: "Teklif Raporu" },
+            { divider: true },
+            { id: "fatura_donemleri", label: "Fatura Dönemleri (Taksit)" }
+        ]
+    },
+    {
+        title: "Lastik İşlemleri", icon: "fa-circle-dot",
+        items: [
+            { id: "arac_lastikleri", label: "Araç Lastikleri (Sök / Tak)" },
+            { id: "lastik_deposu", label: "Lastik Deposu" },
+            { id: "yeni_lastik_girisi", label: "Yeni Lastik Girişi" },
+            { id: "excel_lastik_aktar", label: "Excel'den Lastik Aktar" }
+        ]
+    },
+    {
+        title: "Gider İşlemleri", icon: "fa-receipt",
+        items: [
+            { id: "gider_listeleri", label: "Gider Listeleri" },
+            { id: "yeni_genel_gider", label: "Yeni Genel Gider" },
+            { divider: true },
+            { id: "personel_gider_listesi", label: "Personel Gider Listesi" },
+            { id: "yeni_personel_gideri", label: "Yeni Personel Gideri" },
+            { divider: true },
+            { id: "yeni_arac_gideri", label: "Yeni Araç Gideri" },
+            { id: "sigorta_islemleri", label: "Sigorta İşlemleri" },
+            { id: "yeni_sigorta_gideri", label: "Yeni Sigorta Gideri" },
+            { id: "yeni_mtv_gideri", label: "Yeni MTV Gideri" },
+            { id: "yeni_muayene_gideri", label: "Yeni Muayene Gideri" },
+            { id: "toplu_gider_girisi", label: "Toplu Gider Girişi" }
+        ]
+    },
+    {
+        title: "Diğer İşlemler", icon: "fa-layer-group",
+        items: [
+            { id: "fatura_islemleri", label: "Fatura İşlemleri" },
+            { id: "nakit_islemler", label: "Nakit İşlemler" },
+            { id: "bakiye_islemleri", label: "Bakiye İşlemleri" },
+            { id: "banka_islemleri", label: "Banka İşlemleri" },
+            { id: "kredi_islemleri", label: "Kredi İşlemleri" },
+            { id: "ceza_gecis_islemleri", label: "Ceza & Geçiş İşlemleri" },
+            { id: "broker_yonetimi", label: "Broker Yönetimi" },
+            { id: "raporlar", label: "Raporlar" },
+            { divider: true },
+            { id: "sms_gonder", label: "Sms Gönder" },
+            { id: "toplu_tahsilat", label: "Toplu Tahsilat" },
+            { divider: true },
+            { id: "hgs_gecis_listesi", label: "Hgs Geçiş Listesi" },
+            { id: "ptt_hgs_ayarlari", label: "PTT HGS Geçiş Ayarları" },
+            { id: "trafik_ceza_listesi", label: "Trafik Ceza Listesi" },
+            { id: "anket_listesi", label: "Anket Listesi" },
+            { id: "sikayet_listesi", label: "Şikayet Listesi" },
+            { id: "otomatik_servisler", label: "Otomatik Servisler" },
+            { id: "assistans", label: "Assistans" }
+        ]
+    },
+    {
+        title: "Tanımlamalar", icon: "fa-sliders",
+        items: [
+            { id: "tanim_arac_grubu", label: "Araç Grubu Tanımı" },
+            { id: "tanim_marka", label: "Marka Tanımı" },
+            { id: "tanim_tip", label: "Tip Tanımı" },
+            { divider: true },
+            { id: "tanim_sube", label: "Şube Tanımı" },
+            { id: "tanim_lokasyon", label: "Lokasyon Tanımı" },
+            { id: "tanim_lokasyon_drop", label: "Lokasyon Drop Listesi" },
+            { id: "tanim_rez_kaynagi", label: "Rezervasyon Kaynağı" },
+            { id: "tanim_xml_tarife", label: "XML Tarife (Fiyat Girişi)" },
+            { id: "tanim_sigorta_tarife", label: "Sigorta Tarifeleri" },
+            { id: "tanim_genel_tarife", label: "Genel Tarife (NRM)" },
+            { divider: true },
+            { id: "tanim_kiralama_sartlari", label: "Kiralama Şartları" },
+            { id: "tanim_stop_sell", label: "Stop Sell (Yasaklar)" },
+            { id: "tanim_arac_artir_azalt", label: "Araç Artır & Azalt" },
+            { id: "tanim_dinamik_fiyat", label: "Dinamik Fiyatlama" },
+            { id: "tanim_fiyat_kampanya", label: "Fiyat Kampanya Yönetimi" },
+            { id: "tanim_kampanya_listesi", label: "Kampanya Listesi" },
+            { id: "tanim_kupon", label: "Kupon Yönetimi" },
+            { id: "tanim_detayli_kupon", label: "Detaylı Kupon Yönetimi" },
+            { divider: true },
+            { id: "tanim_tsb_kasko", label: "TSB Kasko Değer Aktarımı" },
+            { id: "tanim_arac_sahip", label: "Araç Sahip Grubu" },
+            { divider: true },
+            { id: "tanim_gider", label: "Gider Tanımı" },
+            { id: "tanim_doviz", label: "Döviz Tanımı" },
+            { divider: true },
+            { id: "tanim_kasa", label: "Kasa Tanımı" },
+            { id: "tanim_banka_hesabi", label: "Banka Hesabı Tanımı" },
+            { divider: true },
+            { id: "tanim_tarife_grubu", label: "Tarife Grubu Tanımı" },
+            { id: "tanim_iptal_sebep", label: "İptal Sebep Tanımı" },
+            { id: "tanim_arac_kod", label: "Araç Kod Tanımı" },
+            { id: "tanim_arac_segment", label: "Araç Segment Tanımı" },
+            { id: "tanim_hesap_kod", label: "Hesap Kod Tanım" },
+            { id: "tanim_entegrasyon_kod", label: "Entegrasyon Kod Tanımı" }
+        ]
+    },
+    {
+        title: "Personeller", icon: "fa-id-badge",
+        items: [
+            { id: "personel_listesi", label: "Personel Listesi" },
+            { id: "yeni_personel", label: "Yeni Personel" }
+        ]
+    },
+    {
+        title: "Kullanıcılar & Yetkiler", icon: "fa-user-shield",
+        items: [
+            { id: "kullanicilar_yetkiler", label: "Kullanıcılar & Yetkiler" }
+        ]
+    }
+];
+
+function renderSidebar() {
+    const container = document.getElementById('sidebar-menu-container');
+    let html = '';
+    menuTree.forEach((cat, idx) => {
+        html += `
+        <div class="nav-category" data-cat="${cat.title.toLowerCase()}">
+            <button class="nav-category-btn" onclick="toggleSubmenu('sub-${idx}')">
+                <span><i class="fa-solid ${cat.icon} cat-icon"></i> ${cat.title}</span>
+                <i class="fa-solid fa-chevron-down small text-muted"></i>
+            </button>
+            <div class="submenu" id="sub-${idx}">
+                ${cat.items.map(item => {
+                    if (item.divider) return `<div class="submenu-divider"></div>`;
+                    return `<a class="submenu-item" data-id="${item.id}" onclick="loadPage('${item.id}', '${item.label}', '${cat.title}', this)">${item.label}</a>`;
+                }).join('')}
+            </div>
+        </div>`;
+    });
+    container.innerHTML = html;
+}
+
+function toggleSubmenu(id) { document.getElementById(id).classList.toggle('open'); }
+
+function filterMenu() {
+    const q = document.getElementById('menuSearchInput').value.toLowerCase();
+    document.querySelectorAll('.nav-category').forEach(cat => {
+        let hasMatch = false;
+        const sub = cat.querySelector('.submenu');
+        cat.querySelectorAll('.submenu-item').forEach(item => {
+            if (item.innerText.toLowerCase().includes(q)) {
+                item.style.display = 'block';
+                hasMatch = true;
+            } else {
+                item.style.display = q ? 'none' : 'block';
+            }
+        });
+        cat.style.display = (hasMatch || !q) ? 'block' : 'none';
+        if (q && hasMatch) sub.classList.add('open');
+        if (!q) sub.classList.remove('open');
+    });
+}
+
+function getDelayDays(donusTarih) {
+    const today = new Date(getTodayStr() + 'T00:00:00');
+    const ret = new Date(donusTarih + 'T00:00:00');
+    const diff = Math.floor((today - ret) / (1000 * 60 * 60 * 24));
+    return diff > 0 ? diff : 0;
+}
+
+function setCikanDonenRange(range) {
+    cikanDonenRange = range;
+    loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
+}
+
+function changeCalendarMonth(delta) {
+    calendarMonth += delta;
+    if (calendarMonth > 11) {
+        calendarMonth = 0;
+        calendarYear++;
+    } else if (calendarMonth < 0) {
+        calendarMonth = 11;
+        calendarYear--;
+    }
+    loadPage('arac_calisma_takvimi', 'Araç Çalışma Takvimi', 'Araçlar');
+}
+
+// ==========================================
+// 4. ORTAK ARAÇ ARAMA & ETİKET YARDIMCILARI
+// ==========================================
+function formatAracFullLabel(a) {
+    return `${a.marka} ${a.model} - ${a.vites || 'Otomatik'} - ${a.yakit || 'Dizel'}`;
+}
+
+function filterAracTable() {
+    const input = document.getElementById('aracSearchInput');
+    if (!input) return;
+    const q = input.value.toLowerCase().trim();
+    const durumFilter = document.getElementById('aracDurumFilter')?.value || 'ALL';
+    const rows = document.querySelectorAll('#aracMasterTable tbody tr[data-search]');
+    let visibleCount = 0;
+
+    rows.forEach(tr => {
+        const text = tr.getAttribute('data-search');
+        const durum = tr.getAttribute('data-durum');
+        const matchText = !q || text.includes(q);
+        const matchDurum = durumFilter === 'ALL' || durum === durumFilter;
+        if (matchText && matchDurum) {
+            tr.style.display = '';
+            visibleCount++;
+        } else {
+            tr.style.display = 'none';
+        }
+    });
+
+    const badge = document.getElementById('aracCountBadge');
+    if (badge) badge.innerText = `Gösterilen Araç: ${visibleCount}`;
+}
+
+function renderBackHomeBar(extraHtml = '') {
+    return `
+    <div class="d-flex justify-content-between align-items-center mb-3 bg-white p-2 px-3 rounded border shadow-sm flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-dark fw-bold" onclick="loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli')">
+            <i class="fa-solid fa-arrow-left me-1"></i> Ana Sayfaya Dön
+        </button>
+        <div class="d-flex gap-2 align-items-center flex-wrap">${extraHtml}</div>
+    </div>`;
+}
+
+// ==========================================
+// 5. DETAYLI KİRA & REZERVASYON FORM OLUŞTURUCU
+// ==========================================
+function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
+    const isKira = mode === 'kira';
+    const formPrefix = isKira ? 'kira' : 'rez';
+    const aracList = isKira ? db.araclar.filter(a => a.durum === 'Boş') : db.araclar;
+
+    const defMusteri = prefill?.musteriAd || '';
+    const defTel = prefill?.telefon || '';
+    const defCikis = prefill?.alisTarih || today;
+    const defDonus = prefill?.iadeTarih || addDaysStr(3);
+    const defAracId = prefill?.aracId || '';
+    const defTutar = prefill?.tutar || '';
+
+    let suruculerHtml = '';
+    for (let i = 1; i <= 5; i++) {
+        const isPrimary = i === 1;
+        suruculerHtml += `
+        <div class="border rounded p-3 mb-3 ${isPrimary ? 'bg-primary bg-opacity-10 border-primary' : 'bg-light'}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small ${isPrimary ? 'text-primary' : 'text-dark'}">
+                    <i class="fa-solid ${isPrimary ? 'fa-user-check' : 'fa-user-plus'} me-1"></i>
+                    ${isPrimary ? '1. Sürücü (Ana Kiralayan Sürücü *)' : `${i}. Sürücü (Ek Sürücü ${i - 1})`}
+                </span>
+                ${!isPrimary ? `<span class="badge bg-secondary">Opsiyonel</span>` : `<span class="badge bg-primary">Zorunlu</span>`}
+            </div>
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold mb-1">Ad Soyad ${isPrimary ? '*' : ''}</label>
+                    <input type="text" name="surucu_${i}_ad" id="${formPrefix}_s${i}_ad" class="form-control form-control-sm"
+                        value="${isPrimary ? defMusteri : ''}" oninput="syncFormSummary('${formPrefix}')">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold mb-1">TC / Pasaport No ${isPrimary ? '*' : ''}</label>
+                    <input type="text" name="surucu_${i}_tc" id="${formPrefix}_s${i}_tc" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold mb-1">Ehliyet Belge No ${isPrimary ? '*' : ''}</label>
+                    <input type="text" name="surucu_${i}_ehliyet" id="${formPrefix}_s${i}_ehliyet" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold mb-1">Ehliyet Veriliş Tarihi</label>
+                    <input type="date" name="surucu_${i}_verilis" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold mb-1">Telefon ${isPrimary ? '*' : ''}</label>
+                    <input type="text" name="surucu_${i}_tel" id="${formPrefix}_s${i}_tel" class="form-control form-control-sm"
+                        value="${isPrimary ? defTel : ''}" oninput="syncFormSummary('${formPrefix}')">
+                </div>
+            </div>
+        </div>`;
+    }
+
+    return `
+    ${renderBackHomeBar(`
+        <span class="badge bg-dark">Personel: ${currentUser.kullaniciAdi}</span>
+        ${isKira
+            ? `<button type="button" class="btn btn-sm btn-outline-success" onclick="loadPage('yeni_rezervasyon', 'Yeni Rezervasyon', 'Rezervasyon')">Rezervasyon Ekranına Geç</button>`
+            : `<button type="button" class="btn btn-sm btn-outline-primary" onclick="loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira')">Kira Ekranına Geç</button>`
+        }
+    `)}
+
+    ${isKira && aracList.length === 0 ? `<div class="alert alert-warning py-2">Kiraya verilebilecek boş araç yok. Önce <b>Yeni Araç</b> bölümünden araç ekleyin.</div>` : ''}
+
+    <div class="card-panel">
+        <form onsubmit="${isKira ? 'saveKira(event)' : 'saveRezervasyon(event)'}">
+            <ul class="nav nav-tabs erp-tabs mb-3" id="${formPrefix}TabList" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-hizli" type="button"><i class="fa-solid fa-bolt me-1"></i> Hızlı Giriş</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-suruculer" type="button"><i class="fa-solid fa-id-card me-1"></i> Sürücüler (1-5)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-teslimat" type="button"><i class="fa-solid fa-location-dot me-1"></i> Kira Bilgisi / Teslimat</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-musteri" type="button"><i class="fa-solid fa-user-tie me-1"></i> Müşteri</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-arac" type="button"><i class="fa-solid fa-car me-1"></i> Araç</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-fiyat" type="button"><i class="fa-solid fa-turkish-lira-sign me-1"></i> Fiyat / Toplam</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-ekhizmet" type="button"><i class="fa-solid fa-cart-plus me-1"></i> Ek Hizmetler</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-ayrintilar" type="button"><i class="fa-solid fa-file-lines me-1"></i> Ayrıntılar</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#${formPrefix}-tab-donus" type="button"><i class="fa-solid fa-rotate-left me-1"></i> Dönüş</button></li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="${formPrefix}-tab-hizli">
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Araç Seçimi (Plaka / Marka Model / Şanzıman / Yakıt) *</label>
+                            <select name="aracId" id="${formPrefix}_aracSelect" class="form-select fw-semibold" onchange="onSelectAracDetail('${formPrefix}')" ${isKira ? 'required' : ''}>
+                                <option value="">-- Araç Seçiniz --</option>
+                                ${aracList.map(a => `
+                                    <option value="${a.id}"
+                                        data-plaka="${a.plaka}"
+                                        data-label="${formatAracFullLabel(a)}"
+                                        data-grup="${a.grup}"
+                                        data-yakit="${a.yakit}"
+                                        data-vites="${a.vites}"
+                                        data-renk="${a.renk || '-'}"
+                                        data-km="${a.km}"
+                                        data-fiyat="${a.gunlukFiyat}"
+                                        ${defAracId === a.id ? 'selected' : ''}>
+                                        [${a.plaka}] ${formatAracFullLabel(a)} (${a.gunlukFiyat} ₺/gün)
+                                    </option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Müşteri / Kiralayan Ad Soyad *</label>
+                            <input type="text" name="musteriAd" id="${formPrefix}_hizli_musteri" list="${formPrefix}CariList" class="form-control"
+                                value="${defMusteri}" oninput="syncMusteriFromHizli('${formPrefix}')" required>
+                            <datalist id="${formPrefix}CariList">${db.cariler.map(c => `<option value="${c.unvan}">`).join('')}</datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Telefon *</label>
+                            <input type="text" name="telefon" id="${formPrefix}_hizli_tel" class="form-control"
+                                value="${defTel}" oninput="syncTelFromHizli('${formPrefix}')" required>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Alış / Çıkış Tarihi *</label>
+                            <input type="date" name="cikisTarih" id="${formPrefix}_cikisTarih" class="form-control" value="${defCikis}" onchange="calcDetailedTotal('${formPrefix}')" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">Alış Saati</label>
+                            <input type="time" name="cikisSaat" id="${formPrefix}_cikisSaat" class="form-control" value="10:00">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">İade / Dönüş Tarihi *</label>
+                            <input type="date" name="donusTarih" id="${formPrefix}_donusTarih" class="form-control" value="${defDonus}" onchange="calcDetailedTotal('${formPrefix}')" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">İade Saati</label>
+                            <input type="time" name="donusSaat" id="${formPrefix}_donusSaat" class="form-control" value="10:00">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">Toplam Gün *</label>
+                            <input type="number" name="gunSayisi" id="${formPrefix}_gunSayisi" class="form-control fw-bold text-primary" value="3" min="1" oninput="onChangeGunSayisi('${formPrefix}')" required>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Günlük Birim Fiyat (₺) *</label>
+                            <input type="number" name="gunlukUcret" id="${formPrefix}_gunlukUcret" class="form-control" value="0" oninput="calcDetailedTotal('${formPrefix}')" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Genel Toplam Tutar (₺) *</label>
+                            <input type="number" name="toplamTutar" id="${formPrefix}_toplamTutar" class="form-control fw-bold text-success fs-6" value="${defTutar}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Alış Lokasyonu</label>
+                            <input type="text" name="cikisLokasyon" id="${formPrefix}_hizli_cikisLok" class="form-control" value="Merkez Ofis" oninput="document.getElementById('${formPrefix}_teslim_cikisLok').value=this.value">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">İade Lokasyonu</label>
+                            <input type="text" name="donusLokasyon" id="${formPrefix}_hizli_donusLok" class="form-control" value="Merkez Ofis" oninput="document.getElementById('${formPrefix}_teslim_donusLok').value=this.value">
+                        </div>
+                        <div class="col-md-12 d-flex flex-wrap gap-4 pt-1">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="${formPrefix}_hizli_kabisCheck" checked onchange="document.getElementById('${formPrefix}_kabisCheck').checked=this.checked">
+                                <label class="form-check-label small fw-bold text-primary" for="${formPrefix}_hizli_kabisCheck"><i class="fa-solid fa-shield-halved me-1"></i>KABİS Bildirimi Yapıldı</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="${formPrefix}_hizli_faturaCheck" onchange="document.getElementById('${formPrefix}_faturaCheck').checked=this.checked">
+                                <label class="form-check-label small fw-bold text-success" for="${formPrefix}_hizli_faturaCheck"><i class="fa-solid fa-file-invoice me-1"></i>E-Fatura / E-Arşiv Kesildi</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-secondary mt-3 mb-0 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="small" id="${formPrefix}_summaryText"><i class="fa-solid fa-circle-info me-1"></i> Tüm sekmelerdeki veriler tek sözleşmede birleştirilir.</span>
+                        <span class="badge bg-primary" id="${formPrefix}_driverCountBadge">Tanımlı Sürücü: 1 / 5</span>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-suruculer">
+                    ${suruculerHtml}
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-teslimat">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Teslim Şubesi</label>
+                            <select name="teslimSube" class="form-select"><option>Merkez Ofis</option><option>Havalimanı Şube</option><option>Otogar Şube</option><option>Adrese Teslim (Vale)</option></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Alış Noktası / Adres Detayı</label>
+                            <input type="text" id="${formPrefix}_teslim_cikisLok" class="form-control" value="Merkez Ofis" oninput="document.getElementById('${formPrefix}_hizli_cikisLok').value=this.value">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">İade Noktası / Drop Adresi</label>
+                            <input type="text" id="${formPrefix}_teslim_donusLok" class="form-control" value="Merkez Ofis" oninput="document.getElementById('${formPrefix}_hizli_donusLok').value=this.value">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Uçuş No</label>
+                            <input type="text" name="ucusNo" class="form-control" placeholder="Örn: TK 2014">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Teslim Eden Personel</label>
+                            <input type="text" name="teslimPersonel" class="form-control" value="${currentUser.adSoyad || currentUser.kullaniciAdi}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Çıkış KM *</label>
+                            <input type="number" name="cikisKm" id="${formPrefix}_cikisKm" class="form-control" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Çıkış Yakıt Seviyesi</label>
+                            <select name="cikisYakit" class="form-select"><option>Full (8/8)</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Yedek Depo</option></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-musteri">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Müşteri Tipi</label>
+                            <select name="musteriTip" class="form-select"><option>Bireysel Müşteri</option><option>Kurumsal / Şirket</option><option>Yabancı Turist</option><option>Acente / Broker</option></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">TC / Pasaport / Vergi No *</label>
+                            <input type="text" name="tcNo" id="${formPrefix}_musteri_tc" class="form-control" oninput="document.getElementById('${formPrefix}_s1_tc').value=this.value">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">E-Posta Adresi</label>
+                            <input type="email" name="email" class="form-control" placeholder="ornek@mail.com">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Uyruk / Ülke</label>
+                            <input type="text" name="uyruk" class="form-control" value="Türkiye (TC)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Fatura Ünvanı</label>
+                            <input type="text" name="faturaUnvan" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Vergi Dairesi</label>
+                            <input type="text" name="vergiDairesi" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Acil Durum Yakını Tel</label>
+                            <input type="text" name="acilTel" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Açık İkamet / Fatura Adresi</label>
+                            <input type="text" name="adres" class="form-control">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-arac">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Seçili Plaka</label>
+                            <input type="text" id="${formPrefix}_det_plaka" class="form-control bg-light fw-bold" readonly placeholder="-">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Araç Marka / Model / Vites / Yakıt</label>
+                            <input type="text" id="${formPrefix}_det_model" class="form-control bg-light fw-bold" readonly placeholder="-">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">Araç Grubu</label>
+                            <input type="text" name="aracGrup" id="${formPrefix}_det_grup" class="form-control bg-light" value="Ekonomik" readonly>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">Renk</label>
+                            <input type="text" id="${formPrefix}_det_renk" class="form-control bg-light" readonly placeholder="-">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Günlük KM Limiti</label>
+                            <input type="number" name="kmLimit" class="form-control" value="300">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">KM Aşım Ücreti (₺/km)</label>
+                            <input type="number" name="kmAsimUcret" class="form-control" value="5">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Hasar / Çizik Notu</label>
+                            <input type="text" name="aracHasarNot" class="form-control">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-fiyat">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Döviz Cinsi</label>
+                            <select name="doviz" class="form-select"><option value="TRY">TRY (₺ Türk Lirası)</option><option value="EUR">EUR (€ Euro)</option><option value="USD">USD ($ Dolar)</option></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">İndirim Tutarı (₺)</label>
+                            <input type="number" name="indirimTutar" id="${formPrefix}_indirim" class="form-control" value="0" oninput="calcDetailedTotal('${formPrefix}')">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Drop Ücreti (₺)</label>
+                            <input type="number" name="dropUcret" id="${formPrefix}_dropUcret" class="form-control" value="0" oninput="calcDetailedTotal('${formPrefix}')">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Depozito (₺)</label>
+                            <input type="number" name="depozito" class="form-control" value="3000">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Ödeme Yöntemi</label>
+                            <select name="odemeTipi" class="form-select"><option>Kredi Kartı (POS)</option><option>Nakit</option><option>Havale / EFT</option><option>Cari Hesap</option></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Ön Ödeme (₺)</label>
+                            <input type="number" name="onOdeme" class="form-control" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">KDV Durumu</label>
+                            <select name="kdvDurum" class="form-select"><option>KDV Dahil (%20)</option><option>KDV Hariç</option></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-ekhizmet">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Güvence / Kasko Paketi</label>
+                            <select name="sigortaPaketi" id="${formPrefix}_sigortaPaket" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
+                                <option value="0">Standart Zorunlu Sigorta (0 ₺/gün)</option>
+                                <option value="250">Mini Hasar Güvencesi (+250 ₺/gün)</option>
+                                <option value="450">Süper Full Kasko (+450 ₺/gün)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Bebek Koltuğu (150 ₺/gün)</label>
+                            <select name="bebekKoltugu" id="${formPrefix}_bebekKoltuk" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
+                                <option value="0">İstenmiyor (0)</option>
+                                <option value="1">1 Adet (+150 ₺/gün)</option>
+                                <option value="2">2 Adet (+300 ₺/gün)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Kış Lastiği Paketi (100 ₺/gün)</label>
+                            <select name="kisLastik" id="${formPrefix}_kisLastik" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
+                                <option value="0">Standart</option>
+                                <option value="100">Ekstra Kış Paketi (+100 ₺/gün)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Wi-Fi Cihazı (120 ₺/gün)</label>
+                            <select name="wifiCihaz" id="${formPrefix}_wifi" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
+                                <option value="0">Yok</option>
+                                <option value="120">Araç İçi Wi-Fi (+120 ₺/gün)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Diğer Ekstra Hizmet (₺ Sabit)</label>
+                            <input type="number" name="ekHizmetTutar" id="${formPrefix}_ekHizmet" class="form-control" value="0" oninput="calcDetailedTotal('${formPrefix}')">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Ek Hizmet Açıklaması</label>
+                            <input type="text" name="ekHizmetNot" class="form-control">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-ayrintilar">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Kaynak</label>
+                            <select name="kaynak" class="form-select"><option>Ofis / Banko</option><option>Telefon / WhatsApp</option><option>Web Sitesi</option><option>Broker / Acente</option><option>Kurumsal Anlaşma</option></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Kupon Kodu</label>
+                            <input type="text" name="kuponKodu" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">HGS No</label>
+                            <input type="text" name="hgsNo" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Notlar</label>
+                            <textarea name="notlar" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" name="kabisBildirildi" id="${formPrefix}_kabisCheck" checked onchange="document.getElementById('${formPrefix}_hizli_kabisCheck').checked=this.checked">
+                                <label class="form-check-label small fw-bold" for="${formPrefix}_kabisCheck">KABİS Bildirimi Yapıldı</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" name="faturaKesildi" id="${formPrefix}_faturaCheck" onchange="document.getElementById('${formPrefix}_hizli_faturaCheck').checked=this.checked">
+                                <label class="form-check-label small fw-bold" for="${formPrefix}_faturaCheck">E-Fatura / E-Arşiv Kesildi</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="${formPrefix}-tab-donus">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Dönüş Şubesi</label>
+                            <select name="donusSube" class="form-select"><option>Merkez Ofis</option><option>Havalimanı Şube</option><option>Otogar Şube</option><option>Adresten Teslim Alma</option></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Teslim Alacak Personel</label>
+                            <input type="text" name="donusPersonel" class="form-control" value="${currentUser.adSoyad || currentUser.kullaniciAdi}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Dönüş Yakıt Şartı</label>
+                            <select name="beklenenYakit" class="form-select"><option>Aldığı Seviyede İade</option><option>Full Depo İade</option></select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="my-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" onclick="loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli')">
+                    <i class="fa-solid fa-xmark me-1"></i> İptal & Ana Sayfa
+                </button>
+                <button type="submit" class="btn ${isKira ? 'btn-primary' : 'btn-success'} fw-bold px-4 py-2">
+                    <i class="fa-solid fa-check-circle me-2"></i>${isKira ? 'Kira Sözleşmesini Kaydet & Başlat' : 'Rezervasyonu Kaydet'}
+                </button>
+            </div>
+        </form>
+    </div>`;
+}
+
+function syncMusteriFromHizli(prefix) {
+    const val = document.getElementById(`${prefix}_hizli_musteri`).value;
+    const s1 = document.getElementById(`${prefix}_s1_ad`);
+    if (s1) s1.value = val;
+    syncFormSummary(prefix);
+}
+
+function syncTelFromHizli(prefix) {
+    const val = document.getElementById(`${prefix}_hizli_tel`).value;
+    const s1 = document.getElementById(`${prefix}_s1_tel`);
+    if (s1) s1.value = val;
+}
+
+function syncFormSummary(prefix) {
+    const s1Ad = document.getElementById(`${prefix}_s1_ad`)?.value || '';
+    const hizliMusteri = document.getElementById(`${prefix}_hizli_musteri`);
+    if (hizliMusteri && s1Ad) hizliMusteri.value = s1Ad;
+
+    let count = 0;
+    for (let i = 1; i <= 5; i++) {
+        if (document.getElementById(`${prefix}_s${i}_ad`)?.value.trim()) count++;
+    }
+    const badge = document.getElementById(`${prefix}_driverCountBadge`);
+    if (badge) badge.innerText = `Tanımlı Sürücü: ${count} / 5`;
+}
+
+function onSelectAracDetail(prefix) {
+    const sel = document.getElementById(`${prefix}_aracSelect`);
+    if (!sel) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.value) {
+        document.getElementById(`${prefix}_gunlukUcret`).value = opt.dataset.fiyat || 0;
+        const kmInp = document.getElementById(`${prefix}_cikisKm`);
+        if (kmInp) kmInp.value = opt.dataset.km || 0;
+
+        document.getElementById(`${prefix}_det_plaka`).value = opt.dataset.plaka || '';
+        document.getElementById(`${prefix}_det_model`).value = opt.dataset.label || '';
+        document.getElementById(`${prefix}_det_grup`).value = opt.dataset.grup || '';
+        document.getElementById(`${prefix}_det_renk`).value = opt.dataset.renk || '';
+        calcDetailedTotal(prefix);
+    }
+}
+
+function calcDetailedTotal(prefix) {
+    const d1Str = document.getElementById(`${prefix}_cikisTarih`)?.value;
+    const d2Str = document.getElementById(`${prefix}_donusTarih`)?.value;
+    if (!d1Str || !d2Str) return;
+
+    const d1 = new Date(d1Str);
+    const d2 = new Date(d2Str);
+    let days = Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24));
+    if (days < 1) days = 1;
+
+    const gunInp = document.getElementById(`${prefix}_gunSayisi`);
+    if (gunInp) gunInp.value = days;
+
+    const daily = Number(document.getElementById(`${prefix}_gunlukUcret`)?.value || 0);
+    const sigorta = Number(document.getElementById(`${prefix}_sigortaPaket`)?.value || 0);
+    const bebek = Number(document.getElementById(`${prefix}_bebekKoltuk`)?.value || 0) * 150;
+    const kisLastik = Number(document.getElementById(`${prefix}_kisLastik`)?.value || 0);
+    const wifi = Number(document.getElementById(`${prefix}_wifi`)?.value || 0);
+    const sabitEk = Number(document.getElementById(`${prefix}_ekHizmet`)?.value || 0);
+    const drop = Number(document.getElementById(`${prefix}_dropUcret`)?.value || 0);
+    const indirim = Number(document.getElementById(`${prefix}_indirim`)?.value || 0);
+
+    const toplam = Math.max(0, (days * (daily + sigorta + bebek + kisLastik + wifi)) + sabitEk + drop - indirim);
+    const topInp = document.getElementById(`${prefix}_toplamTutar`);
+    if (topInp) topInp.value = toplam;
+}
+
+function onChangeGunSayisi(prefix) {
+    const gunInp = document.getElementById(`${prefix}_gunSayisi`);
+    const cikisInp = document.getElementById(`${prefix}_cikisTarih`);
+    const donusInp = document.getElementById(`${prefix}_donusTarih`);
+    if (!gunInp || !cikisInp || !donusInp || !cikisInp.value) return;
+
+    const days = parseInt(gunInp.value, 10);
+    if (isNaN(days) || days < 1) return;
+
+    const d1 = new Date(cikisInp.value + 'T00:00:00');
+    d1.setDate(d1.getDate() + days);
+    const yyyy = d1.getFullYear();
+    const mm = String(d1.getMonth() + 1).padStart(2, '0');
+    const dd = String(d1.getDate()).padStart(2, '0');
+    donusInp.value = `${yyyy}-${mm}-${dd}`;
+
+    calcDetailedTotal(prefix);
+}
+
+function isKiraOverdue(k) {
+    if (!k || k.durum !== 'Açık' || !k.donusTarih) return false;
+    const now = new Date();
+    const saat = (k.donusSaat && k.donusSaat.includes(':')) ? k.donusSaat : '23:59';
+    const donusDt = new Date(`${k.donusTarih}T${saat}:00`);
+    return now > donusDt;
+}
+
+function toggleKiraFatura(kiraId, pageId, title) {
+    const db = getDB();
+    const k = db.kiralar.find(x => x.id === kiraId);
+    if (!k) return;
+    k.faturaKesildi = !k.faturaKesildi;
+    saveDB(db);
+    showToast(k.faturaKesildi ? `${k.sozlesmeNo} için fatura kesildi.` : `${k.sozlesmeNo} faturası kesilmedi olarak güncellendi.`, k.faturaKesildi ? 'success' : 'warning');
+    if (pageId) loadPage(pageId, title);
+    else loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
+}
+
+// ==========================================
+// 6. SAYFA YÖNLENDİRME VE EKRANLAR
+// ==========================================
+function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
+    if (!currentUser) return;
+    document.getElementById('page-title').innerText = title;
+    document.getElementById('page-breadcrumb').innerText = `${category} / ${title}`;
+    toggleMobileSidebar(false);
+
+    if (el) {
+        document.querySelectorAll('.submenu-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    const ws = document.getElementById('app-workspace');
+    const db = getDB();
+    const today = getTodayStr();
+
+    if (pageId === 'dashboard') {
+        const bosArac = db.araclar.filter(a => a.durum === 'Boş').length;
+        const sanayiArac = db.araclar.filter(a => a.durum === 'Serviste').length;
+        const kiradakiAracList = db.kiralar.filter(k => k.durum === 'Açık');
+        const gecikenList = kiradakiAracList.filter(k => isKiraOverdue(k));
+        const acikRez = db.rezervasyonlar.filter(r => r.durum === 'Açık');
+        const kabisFarkCount = kiradakiAracList.filter(k => !k.kabisBildirildi).length;
+
+        let minDate = today, maxDate = today, rangeLabel = "Bugün";
+        if (cikanDonenRange === '3gun') {
+            minDate = today;
+            maxDate = addDaysStr(3);
+            rangeLabel = "3 Gün İçinde";
+        } else if (cikanDonenRange === '1hafta') {
+            minDate = addDaysStr(-7);
+            maxDate = today;
+            rangeLabel = "Son 1 Hafta";
+        }
+
+        const cikanlarFiltered = db.kiralar.filter(k => k.cikisTarih >= minDate && k.cikisTarih <= maxDate);
+        const doneceklerFiltered = kiradakiAracList.filter(k => k.donusTarih >= minDate && k.donusTarih <= maxDate);
+
+        ws.innerHTML = `
+        <div class="row g-2 mb-4">
+            <div class="col-6 col-md-2">
+                <div class="stat-card clickable border-start border-4 border-success" onclick="loadPage('bos_araclar', 'Boş Araçlar', 'Araçlar')">
+                    <div class="text-muted small fw-bold">BOŞ ARAÇLAR</div>
+                    <div class="fs-3 fw-bold mt-1 text-success">${bosArac}</div>
+                    <div class="small text-muted mt-1">Boş araç listesi →</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="stat-card clickable border-start border-4 border-warning" onclick="document.getElementById('dash-kiradakiler-box').scrollIntoView({behavior:'smooth'})">
+                    <div class="text-muted small fw-bold">KİRADAKİ ARAÇLAR</div>
+                    <div class="fs-3 fw-bold mt-1 text-warning">${kiradakiAracList.length}</div>
+                    <div class="small text-primary mt-1 fw-semibold">Boşa al ↓</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="stat-card clickable border-start border-4 border-secondary" onclick="loadPage('tum_araclar', 'Tüm Araçlar', 'Araçlar')">
+                    <div class="text-muted small fw-bold">SANAYİDE</div>
+                    <div class="fs-3 fw-bold mt-1 text-secondary">${sanayiArac}</div>
+                    <div class="small text-muted mt-1">Servisteki araçlar →</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="stat-card clickable border-start border-4 border-danger" onclick="loadPage('donusu_gecikenler', 'Dönüşü Gecikenler', 'Kira')">
+                    <div class="text-muted small fw-bold">DÖNÜŞÜ GECİKENLER</div>
+                    <div class="fs-3 fw-bold mt-1 text-danger">${gecikenList.length}</div>
+                    <div class="small text-danger mt-1">${gecikenList.length > 0 ? 'Teslim gecikti!' : 'Geciken yok'}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="stat-card clickable border-start border-4 border-info" onclick="loadPage('acik_rezervasyonlar', 'Açık Rezervasyonlar', 'Rezervasyon')">
+                    <div class="text-muted small fw-bold">REZERVASYONLAR</div>
+                    <div class="fs-3 fw-bold mt-1 text-info">${acikRez.length}</div>
+                    <div class="small text-muted mt-1">Açık rezervasyon →</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="stat-card clickable border-start border-4 border-${kabisFarkCount > 0 ? 'danger' : 'success'}" onclick="loadPage('kabis_kontrol', 'Kabis Kontrol', 'Kira')">
+                    <div class="text-muted small fw-bold">KABİS FARKI</div>
+                    <div class="fs-3 fw-bold mt-1 text-${kabisFarkCount > 0 ? 'danger' : 'success'}">${kabisFarkCount}</div>
+                    <div class="small text-muted mt-1">Kabis kontrol →</div>
+                </div>
+            </div>
+        </div>
+
+        ${gecikenList.length > 0 ? `
+        <div class="card-panel border-danger border-2 mb-4 bg-danger bg-opacity-10">
+            <h6 class="fw-bold text-danger mb-2"><i class="fa-solid fa-triangle-exclamation me-2 blink-badge"></i>DÖNÜŞÜ GECİKEN ARAÇLAR</h6>
+            ${renderKiraTable(gecikenList, true, 'dashboard', 'Ana Sayfa')}
+        </div>` : ''}
+
+        <div class="card-panel mb-4">
+            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3 flex-wrap gap-2">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-calendar-day text-primary me-2"></i>Çıkanlar & Dönecekler <span class="badge bg-light text-primary border ms-1">${rangeLabel}</span></h6>
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-sm ${cikanDonenRange === 'bugun' ? 'btn-primary fw-bold' : 'btn-outline-primary'}" onclick="setCikanDonenRange('bugun')">Bugün</button>
+                    <button type="button" class="btn btn-sm ${cikanDonenRange === '3gun' ? 'btn-primary fw-bold' : 'btn-outline-primary'}" onclick="setCikanDonenRange('3gun')">3 Gün İçinde</button>
+                    <button type="button" class="btn btn-sm ${cikanDonenRange === '1hafta' ? 'btn-primary fw-bold' : 'btn-outline-primary'}" onclick="setCikanDonenRange('1hafta')">Son 1 Hafta</button>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="fw-bold small text-primary mb-2"><i class="fa-solid fa-arrow-right-from-bracket me-1"></i>Çıkanlar (${cikanlarFiltered.length})</div>
+                    ${renderKiraTable(cikanlarFiltered, false)}
+                </div>
+                <div class="col-md-6">
+                    <div class="fw-bold small text-success mb-2"><i class="fa-solid fa-arrow-right-to-bracket me-1"></i>Dönecekler (${doneceklerFiltered.length})</div>
+                    ${renderKiraTable(doneceklerFiltered, true, 'dashboard', 'Ana Sayfa')}
+                </div>
+            </div>
+        </div>
+
+        <div class="card-panel" id="dash-kiradakiler-box">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2 flex-wrap gap-2">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-car-on text-warning me-2"></i>Kiradaki Araçlar (Sözleşmeyi Kapat & Boşa Al)</h6>
+                <button class="btn btn-sm btn-primary" onclick="loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira')">+ Yeni Kira</button>
+            </div>
+            ${renderKiraTable(kiradakiAracList, true, 'dashboard', 'Ana Sayfa')}
+        </div>`;
+        return;
+    }
+
+    if (pageId === 'arac_calisma_takvimi') {
+        const monthNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+        const monthStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}`;
+        const monthStartStr = `${monthStr}-01`;
+        const monthEndStr = `${monthStr}-${String(daysInMonth).padStart(2, '0')}`;
+
+        let headerDays = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+            const fullDate = `${monthStr}-${String(d).padStart(2, '0')}`;
+            const isToday = fullDate === today;
+            headerDays += `<th class="gantt-day-cell ${isToday ? 'gantt-today-col text-danger' : ''}">${d}</th>`;
+        }
+
+        let carRows = db.araclar.map(arac => {
+            const carRentals = db.kiralar.filter(k =>
+                k.aracId === arac.id &&
+                k.cikisTarih <= monthEndStr &&
+                (k.gercekDonusTarih || k.donusTarih) >= monthStartStr
+            );
+            const carRezs = db.rezervasyonlar.filter(r =>
+                r.aracId === arac.id &&
+                r.durum === 'Açık' &&
+                r.alisTarih <= monthEndStr &&
+                r.iadeTarih >= monthStartStr
+            );
+
+            let cellsHtml = '';
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dayDate = `${monthStr}-${String(d).padStart(2, '0')}`;
+                const isToday = dayDate === today;
+
+                const activeRental = carRentals.find(k => {
+                    const startD = k.cikisTarih;
+                    const endD = (k.durum === 'Açık' && k.donusTarih < today) ? today : (k.gercekDonusTarih || k.donusTarih);
+                    return dayDate >= startD && dayDate <= endD;
+                });
+
+                const activeRez = !activeRental ? carRezs.find(r => dayDate >= r.alisTarih && dayDate <= r.iadeTarih) : null;
+
+                if (activeRental) {
+                    const isLate = activeRental.durum === 'Açık' && activeRental.donusTarih < today && dayDate > activeRental.donusTarih;
+                    const barClass = activeRental.durum === 'Kapalı' ? 'gantt-bar-closed' : (isLate ? 'gantt-bar-late' : 'gantt-bar-rent');
+                    const labelText = d === 1 || dayDate === activeRental.cikisTarih ? activeRental.musteriAd : '';
+                    cellsHtml += `<td class="gantt-day-cell p-0" title="KİRA: ${arac.plaka} | ${activeRental.musteriAd} (${activeRental.cikisTarih} → ${activeRental.donusTarih})">
+                        <div class="${barClass}">${labelText}</div>
+                    </td>`;
+                } else if (activeRez) {
+                    const labelText = d === 1 || dayDate === activeRez.alisTarih ? activeRez.musteriAd : '';
+                    cellsHtml += `<td class="gantt-day-cell p-0" title="REZERVASYON: ${arac.plaka} | ${activeRez.musteriAd} (${activeRez.alisTarih} → ${activeRez.iadeTarih})">
+                        <div class="gantt-bar-rez">${labelText}</div>
+                    </td>`;
+                } else {
+                    cellsHtml += `<td class="gantt-day-cell ${isToday ? 'gantt-today-col' : ''}"></td>`;
+                }
+            }
+
+            return `<tr>
+                <td class="gantt-car-col">
+                    <div class="fw-bold text-dark">${arac.plaka}</div>
+                    <div class="small text-muted" style="font-size:0.72rem;">${formatAracFullLabel(arac)}</div>
+                </td>
+                ${cellsHtml}
+            </tr>`;
+        }).join('');
+
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h6 class="fw-bold mb-1"><i class="fa-solid fa-calendar-week text-primary me-2"></i>Araç Çalışma Takvimi — ${monthNames[calendarMonth]} ${calendarYear}</h6>
+                    <div class="d-flex gap-3 small flex-wrap">
+                        <span><span class="badge bg-primary">&nbsp;&nbsp;</span> Kirada</span>
+                        <span><span class="badge bg-warning text-dark">&nbsp;&nbsp;</span> Rezervasyon</span>
+                        <span><span class="badge bg-danger">&nbsp;&nbsp;</span> Gecikmiş Kira</span>
+                        <span><span class="badge bg-secondary">&nbsp;&nbsp;</span> Tamamlanmış Kira</span>
+                    </div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-primary" onclick="changeCalendarMonth(-1)"><i class="fa-solid fa-chevron-left"></i> Önceki Ay</button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="calendarYear=nowDate.getFullYear();calendarMonth=nowDate.getMonth();loadPage('arac_calisma_takvimi','Araç Çalışma Takvimi','Araçlar')">Bu Ay</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="changeCalendarMonth(1)">Sonraki Ay <i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+            </div>
+            <div class="gantt-wrapper">
+                <table class="gantt-table">
+                    <thead>
+                        <tr>
+                            <th class="gantt-car-col">Araç / Teknik Grup</th>
+                            ${headerDays}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${carRows}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+        return;
+    }
+
+    if (pageId === 'yeni_kira') {
+        const pre = pendingRezForKira;
+        pendingRezForKira = null;
+        ws.innerHTML = buildDetailedRentalOrRezForm('kira', db, today, pre);
+        if (pre && pre.aracId) onSelectAracDetail('kira');
+        calcDetailedTotal('kira');
+        return;
+    }
+
+    if (pageId === 'yeni_rezervasyon') {
+        ws.innerHTML = buildDetailedRentalOrRezForm('rez', db, today, null);
+        calcDetailedTotal('rez');
+        return;
+    }
+
+    if (pageId === 'yeni_arac') {
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel">
+            <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="fa-solid fa-car me-2"></i>Yeni Araç Kayıt Formu</h6>
+            <form onsubmit="saveArac(event)">
+                <div class="bg-light p-3 rounded border mb-3">
+                    <div class="fw-bold small text-uppercase text-primary mb-2">1. Kimlik ve Teknik Bilgiler</div>
+                    <div class="row g-3">
+                        <div class="col-md-3"><label class="form-label small fw-bold">Plaka *</label><input type="text" name="plaka" class="form-control text-uppercase" placeholder="38 ABC 123" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Marka *</label><input type="text" name="marka" class="form-control" placeholder="Örn: BMW" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Model / Paket *</label><input type="text" name="model" class="form-control" placeholder="Örn: X5 xDrive30d" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Model Yılı *</label><input type="number" name="yil" class="form-control" value="2025" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Araç Grubu *</label><select name="grup" class="form-select"><option>Ekonomik</option><option>Orta Sınıf</option><option>SUV</option><option>Lüks</option><option>Ticari</option></select></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Yakıt Tipi *</label><select name="yakit" class="form-select"><option>Dizel</option><option>Benzin</option><option>LPG</option><option>Hibrit</option><option>Elektrik</option></select></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Vites Tipi *</label><select name="vites" class="form-select"><option>Otomatik</option><option>Manuel</option></select></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Renk *</label><input type="text" name="renk" class="form-control" placeholder="Beyaz" required></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold">Şasi No</label><input type="text" name="sasiNo" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold">Motor No</label><input type="text" name="motorNo" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label small fw-bold">Güncel KM *</label><input type="number" name="km" class="form-control" value="0" required></div>
+                    </div>
+                </div>
+
+                <div class="bg-light p-3 rounded border mb-3">
+                    <div class="fw-bold small text-uppercase text-primary mb-2">2. Fiyatlandırma, Sigorta, Kasko ve Muayene</div>
+                    <div class="row g-3">
+                        <div class="col-md-3"><label class="form-label small fw-bold">Günlük Kira Fiyatı (₺) *</label><input type="number" name="gunlukFiyat" class="form-control" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Haftalık Fiyat (₺)</label><input type="number" name="haftalikFiyat" class="form-control" value="0"></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Aylık Fiyat (₺)</label><input type="number" name="aylikFiyat" class="form-control" value="0"></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Şube / Lokasyon</label><input type="text" name="sube" class="form-control" value="Merkez"></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Trafik Sigortası Bitiş *</label><input type="date" name="trafikSigortaBitis" class="form-control" value="${addDaysStr(365)}" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Kasko Bitiş Tarihi *</label><input type="date" name="kaskoBitis" class="form-control" value="${addDaysStr(365)}" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">Muayene Bitiş Tarihi *</label><input type="date" name="muayeneBitis" class="form-control" value="${addDaysStr(365)}" required></div>
+                        <div class="col-md-3"><label class="form-label small fw-bold">MTV Durumu</label><select name="mtvDurum" class="form-select"><option>Ödendi</option><option>1. Taksit Ödendi</option><option>Borçlu</option></select></div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary fw-bold px-4 py-2"><i class="fa-solid fa-save me-2"></i>Aracı Sisteme Kaydet</button>
+            </form>
+        </div>`;
+        return;
+    }
+
+    // --- KULLANICILAR & YETKİLER (TEK SEÇENEK) ---
+    if (pageId === 'kullanicilar_yetkiler' || pageId === 'program_kullanicilari' || pageId === 'yetki_gruplari') {
+        const master = isMasterUser(currentUser);
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        ${!master ? `<div class="alert alert-danger">Kullanıcı ekleme, silme ve şifre görüntüleme yetkisi yalnızca <b>Master</b> kademesine aittir.</div>` : `
+        <div class="card-panel mb-4 border-primary">
+            <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="fa-solid fa-user-shield me-2"></i>Yeni Kullanıcı, Şifre ve Kademe Ekle</h6>
+            <form onsubmit="saveKullanici(event)">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label small fw-bold">Ad Soyad *</label><input type="text" name="adSoyad" class="form-control" placeholder="Örn: Ahmet Yılmaz" required></div>
+                    <div class="col-md-2"><label class="form-label small fw-bold">Kullanıcı Adı *</label><input type="text" name="kullaniciAdi" class="form-control" placeholder="ahmet" required></div>
+                    <div class="col-md-2"><label class="form-label small fw-bold">Şifre *</label><input type="text" name="sifre" class="form-control" placeholder="Şifre girin" required></div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Kademe / Yetki *</label>
+                        <select name="kademe" class="form-select" required>
+                            <option value="Master">Master (Tam Yetki)</option>
+                            <option value="Şube Müdürü">Şube Müdürü</option>
+                            <option value="Kiralama Personeli">Kiralama Personeli</option>
+                            <option value="Muhasebe">Muhasebe</option>
+                            <option value="Saha / Vale">Saha / Vale</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2"><label class="form-label small fw-bold">Şube</label><input type="text" name="sube" class="form-control" value="Merkez"></div>
+                </div>
+                <div class="mt-3"><button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-user-plus me-1"></i> Kullanıcıyı Kaydet</button></div>
+            </form>
+        </div>`}
+
+        <div class="card-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <h6 class="fw-bold mb-0">Kullanıcı Listesi ve Yetkileri (${db.kullanicilar.length})</h6>
+                <div class="d-flex gap-2 align-items-center">
+                    ${master ? `<button type="button" class="btn btn-sm btn-outline-dark" onclick="showPasswordsInTable=!showPasswordsInTable;loadPage('kullanicilar_yetkiler','Kullanıcılar & Yetkiler','Kullanıcılar & Yetkiler')"><i class="fa-solid ${showPasswordsInTable ? 'fa-eye-slash' : 'fa-eye'} me-1"></i>${showPasswordsInTable ? 'Şifreleri Gizle' : 'Şifreleri Göster'}</button>` : ''}
+                    <span class="badge ${master ? 'bg-success' : 'bg-secondary'}">${master ? 'Master Yetkisi Aktif' : 'Şifreler Gizli'}</span>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover border">
+                    <thead><tr><th>Ad Soyad</th><th>Kullanıcı Adı</th><th>Şifre</th><th>Kademe</th><th>Şube</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                        ${db.kullanicilar.map(u => {
+                            const sifreMetni = master
+                                ? (showPasswordsInTable ? (u.sifre || '1234') : '••••••••')
+                                : '••••••••';
+                            return `
+                            <tr>
+                                <td class="fw-bold">${u.adSoyad}</td>
+                                <td><span class="badge bg-dark">${u.kullaniciAdi}</span></td>
+                                <td><code class="fw-bold text-primary">${sifreMetni}</code></td>
+                                <td><span class="badge ${u.kademe === 'Master' ? 'bg-danger' : 'bg-info text-dark'}">${u.kademe}</span></td>
+                                <td>${u.sube || 'Merkez'}</td>
+                                <td>
+                                    ${master && u.kullaniciAdi !== 'master' ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kullanicilar', '${u.id}', 'kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler')"><i class="fa-solid fa-trash"></i></button>` : '<span class="text-muted small">-</span>'}
+                                </td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+        return;
+    }
+
+    if (pageId === 'yeni_sigorta_kasko' || pageId === 'sigorta_kasko_yonetimi') {
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel mb-4">
+            <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="fa-solid fa-shield-halved me-2"></i>Yeni Sigorta / Kasko Poliçesi Gir</h6>
+            <form onsubmit="saveSigortaKasko(event)">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Araç Plakası *</label>
+                        <select name="plaka" class="form-select" required>
+                            <option value="">-- Araç Seçiniz --</option>
+                            ${db.araclar.map(a => `<option value="${a.plaka}">${a.plaka} - ${formatAracFullLabel(a)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Poliçe Türü *</label>
+                        <select name="tur" class="form-select" required>
+                            <option value="Kasko">Kasko</option>
+                            <option value="Trafik Sigortası">Trafik Sigortası</option>
+                            <option value="İMM">İMM</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label small fw-bold">Sigorta Şirketi *</label><input type="text" name="sirket" class="form-control" required></div>
+                    <div class="col-md-3"><label class="form-label small fw-bold">Poliçe No *</label><input type="text" name="policeNo" class="form-control" required></div>
+                    <div class="col-md-3"><label class="form-label small fw-bold">Başlangıç Tarihi *</label><input type="date" name="baslangic" class="form-control" value="${today}" required></div>
+                    <div class="col-md-3"><label class="form-label small fw-bold">Bitiş Tarihi *</label><input type="date" name="bitis" class="form-control" value="${addDaysStr(365)}" required></div>
+                    <div class="col-md-3"><label class="form-label small fw-bold">Tutar (₺) *</label><input type="number" name="tutar" class="form-control" required></div>
+                    <div class="col-md-3"><label class="form-label small fw-bold">Ödeme Durumu</label><select name="odemeDurumu" class="form-select"><option>Ödendi</option><option>Taksitli</option><option>Bekliyor</option></select></div>
+                </div>
+                <div class="mt-3"><button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-save me-1"></i> Poliçeyi Kaydet</button></div>
+            </form>
+        </div>
+        <div class="card-panel">
+            <h6 class="fw-bold mb-3">Poliçe Listesi (${db.sigortalar.length})</h6>
+            <div class="table-responsive">
+                <table class="table table-hover border">
+                    <thead><tr><th>Plaka</th><th>Tür</th><th>Şirket</th><th>Poliçe No</th><th>Başlangıç</th><th>Bitiş</th><th>Tutar</th><th>Ödeme</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                        ${db.sigortalar.length === 0 ? `<tr><td colspan="9" class="text-center text-muted py-4">Poliçe kaydı yok.</td></tr>` :
+                        db.sigortalar.map(s => `
+                        <tr>
+                            <td class="fw-bold"><span class="badge bg-dark">${s.plaka}</span></td>
+                            <td><span class="badge ${s.tur === 'Kasko' ? 'bg-primary' : 'bg-info text-dark'}">${s.tur}</span></td>
+                            <td>${s.sirket}</td>
+                            <td>${s.policeNo}</td>
+                            <td>${s.baslangic}</td>
+                            <td class="fw-bold ${s.bitis < today ? 'text-danger' : 'text-success'}">${s.bitis}</td>
+                            <td class="fw-bold">${Number(s.tutar).toLocaleString('tr-TR')} ₺</td>
+                            <td>${s.odemeDurumu}</td>
+                            <td><button class="btn btn-sm btn-outline-danger" onclick="deleteItem('sigortalar', '${s.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+        return;
+    }
+
+    if (pageId === 'arac_satis_hesaplama') {
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel col-md-6">
+            <h6 class="fw-bold mb-3">Araç Satış & Amortisman Hesaplama</h6>
+            <div class="mb-2"><label class="small fw-bold">Alış Maliyeti (₺)</label><input type="number" id="shAlis" class="form-control" value="0"></div>
+            <div class="mb-2"><label class="small fw-bold">Kira Geliri Toplamı (₺)</label><input type="number" id="shGelir" class="form-control" value="0"></div>
+            <div class="mb-2"><label class="small fw-bold">Bakım / Sigorta / Masraf (₺)</label><input type="number" id="shGider" class="form-control" value="0"></div>
+            <div class="mb-3"><label class="small fw-bold">Satış Fiyatı (₺)</label><input type="number" id="shSatis" class="form-control" value="0"></div>
+            <button class="btn btn-primary w-100 fw-bold" onclick="hesaplaAracSatis()">Hesapla</button>
+            <div id="shSonuc" class="alert alert-info mt-3 d-none"></div>
+        </div>`;
+        return;
+    }
+
+    if (['tum_sozlesmeler', 'kiradaki_araclar', 'kapali_sozlesmeler', 'donusu_gecikenler', 'faturasi_kesilmeyenler', 'bugun_cikanlar', 'bugun_donecekler', 'bugun_donenler', 'kabis_raporu', 'kabis_islem_raporu', 'kabis_kontrol'].includes(pageId)) {
+        let list = db.kiralar;
+        if (pageId === 'kiradaki_araclar') list = list.filter(k => k.durum === 'Açık');
+        if (pageId === 'kapali_sozlesmeler') list = list.filter(k => k.durum && k.durum.toLowerCase().includes('kapal'));
+        if (pageId === 'donusu_gecikenler') list = list.filter(k => isKiraOverdue(k));
+        if (pageId === 'faturasi_kesilmeyenler') list = list.filter(k => !k.faturaKesildi);
+        if (pageId === 'bugun_cikanlar') list = list.filter(k => k.cikisTarih === today);
+        if (pageId === 'bugun_donecekler') list = list.filter(k => k.durum === 'Açık' && k.donusTarih === today);
+        if (pageId === 'bugun_donenler') list = list.filter(k => k.durum && k.durum.toLowerCase().includes('kapal') && k.gercekDonusTarih === today);
+        if (pageId === 'kabis_kontrol') list = list.filter(k => !k.kabisBildirildi);
+
+        ws.innerHTML = `
+        ${renderBackHomeBar(`
+            <button class="btn btn-sm btn-primary" onclick="loadPage('yeni_kira', 'Yeni Kira', 'Kira')"><i class="fa-solid fa-plus me-1"></i> Yeni Kira</button>
+        `)}
+        <div class="card-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="badge bg-secondary">Sözleşme Sayısı: ${list.length}</span>
+            </div>
+            ${renderKiraTable(list, true, pageId, title)}
+        </div>`;
+        return;
+    }
+
+    if (pageId === 'musaitlik_fiyat_verme') {
+        const bosAraclar = db.araclar.filter(a => a.durum === 'Boş');
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel mb-3">
+            <h6 class="fw-bold mb-3">Müsait Araç & Fiyat Hesaplama</h6>
+            <div class="row g-3">
+                <div class="col-md-3"><label class="small fw-bold">Alış Tarihi</label><input type="date" id="mfAlis" class="form-control" value="${today}" onchange="calcMusaitlikFiyat()"></div>
+                <div class="col-md-3"><label class="small fw-bold">İade Tarihi</label><input type="date" id="mfIade" class="form-control" value="${addDaysStr(1)}" onchange="calcMusaitlikFiyat()"></div>
+                <div class="col-md-3"><label class="small fw-bold">Günlük Ekstra / Güvence (₺)</label><input type="number" id="mfEkstra" class="form-control" value="0" onchange="calcMusaitlikFiyat()"></div>
+                <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" onclick="calcMusaitlikFiyat()">Fiyatları Hesapla</button></div>
+            </div>
+        </div>
+        <div class="card-panel">
+            <h6 class="fw-bold mb-3">Müsait Araçlar (${bosAraclar.length})</h6>
+            <div class="table-responsive">
+                <table class="table table-hover border">
+                    <thead><tr><th>Plaka</th><th>Araç & Teknik Grup</th><th>Sınıf</th><th>Günlük Fiyat</th><th>Süre</th><th>Tahmini Toplam</th><th>İşlem</th></tr></thead>
+                    <tbody id="mfTableBody"></tbody>
+                </table>
+            </div>
+        </div>`;
+        calcMusaitlikFiyat();
+        return;
+    }
+
+    if (['rezervasyon_listesi', 'acik_rezervasyonlar', 'bugunku_rezervasyonlar', 'rez_kaynak_raporu', 'talep_listesi'].includes(pageId)) {
+        let list = db.rezervasyonlar;
+        if (pageId === 'acik_rezervasyonlar') list = list.filter(r => r.durum === 'Açık');
+        if (pageId === 'bugunku_rezervasyonlar') list = list.filter(r => r.alisTarih === today);
+        ws.innerHTML = `
+        ${renderBackHomeBar(`
+            <button class="btn btn-sm btn-success" onclick="loadPage('yeni_rezervasyon', 'Yeni Rezervasyon', 'Rezervasyon')"><i class="fa-solid fa-plus me-1"></i> Yeni Rezervasyon</button>
+        `)}
+        <div class="card-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="badge bg-secondary">Rezervasyon Sayısı: ${list.length}</span>
+            </div>
+            ${renderRezTable(list, true, pageId, title)}
+        </div>`;
+        return;
+    }
+
+    if (['yeni_bireysel_cari', 'yeni_kurumsal_cari', 'yeni_servis_carisi'].includes(pageId)) {
+        const tip = pageId === 'yeni_bireysel_cari' ? 'Bireysel' : (pageId === 'yeni_kurumsal_cari' ? 'Kurumsal' : 'Servis');
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel">
+            <h6 class="fw-bold mb-3 border-bottom pb-2">Yeni ${tip} Cari</h6>
+            <form onsubmit="saveCari(event, '${tip}')">
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label small fw-bold">${tip === 'Bireysel' ? 'Ad Soyad *' : 'Ünvan *'}</label><input type="text" name="unvan" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label small fw-bold">${tip === 'Bireysel' ? 'TC No *' : 'Vergi No *'}</label><input type="text" name="tcVergiNo" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">Telefon *</label><input type="text" name="telefon" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">E-Posta</label><input type="email" name="email" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">Açılış Bakiyesi (₺)</label><input type="number" name="bakiye" class="form-control" value="0"></div>
+                    <div class="col-12"><label class="form-label small fw-bold">Adres</label><input type="text" name="adres" class="form-control"></div>
+                </div>
+                <div class="mt-4"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+            </form>
+        </div>`;
+        return;
+    }
+
+    if (['cari_listesi', 'genel_borc_alacak', 'yaslandirma_raporu', 'hesap_extresi', 'extre_ozeti', 'musteri_listesi'].includes(pageId)) {
+        ws.innerHTML = `
+        ${renderBackHomeBar(`
+            <button class="btn btn-sm btn-primary" onclick="loadPage('yeni_bireysel_cari', 'Yeni Bireysel Cari', 'Cariler')">+ Bireysel</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="loadPage('yeni_kurumsal_cari', 'Yeni Kurumsal Cari', 'Cariler')">+ Kurumsal</button>
+        `)}
+        <div class="card-panel">
+            <div class="mb-3"><span class="badge bg-secondary">Toplam Cari: ${db.cariler.length}</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover border">
+                    <thead><tr><th>Tip</th><th>Ad Soyad / Ünvan</th><th>TC / Vergi No</th><th>Telefon</th><th>Bakiye</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                        ${db.cariler.length === 0 ? `<tr><td colspan="6" class="text-center text-muted py-4">Cari kaydı bulunmuyor.</td></tr>` :
+                        db.cariler.map(c => `
+                        <tr>
+                            <td><span class="badge bg-info text-dark">${c.tip}</span></td>
+                            <td class="fw-bold">${c.unvan}</td>
+                            <td>${c.tcVergiNo}</td>
+                            <td>${c.telefon}</td>
+                            <td class="fw-bold ${c.bakiye < 0 ? 'text-danger' : 'text-success'}">${Number(c.bakiye).toLocaleString('tr-TR')} ₺</td>
+                            <td><button class="btn btn-sm btn-outline-danger" onclick="deleteItem('cariler', '${c.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+        return;
+    }
+
+    if (pageId === 'yeni_servis_bakim') {
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel">
+            <h6 class="fw-bold mb-3 border-bottom pb-2">Yeni Servis & Bakım</h6>
+            <form onsubmit="saveGeneric(event, 'servisler', 'servis_bakim_listesi', 'Servis & Bakım Listesi')">
+                <div class="row g-3">
+                    <div class="col-md-4"><label class="form-label small fw-bold">Plaka *</label>
+                        <select name="plaka" class="form-select" required>
+                            <option value="">-- Araç Seçin --</option>
+                            ${db.araclar.map(a => `<option value="${a.plaka}">${a.plaka} - ${formatAracFullLabel(a)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">İşlem Tipi *</label><input type="text" name="islemTipi" class="form-control" placeholder="Periyodik Bakım / Fren / Yağ" required></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">Tarih *</label><input type="date" name="tarih" class="form-control" value="${today}" required></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">KM *</label><input type="number" name="km" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">Tutar (₺) *</label><input type="number" name="tutar" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold">Açıklama</label><input type="text" name="aciklama" class="form-control"></div>
+                </div>
+                <div class="mt-4"><button type="submit" class="btn btn-primary">Kaydet</button></div>
+            </form>
+        </div>`;
+        return;
+    }
+
+    if (['servis_bakim_listesi', 'periyodik_km_sinirlari', 'periyodik_servis_raporu'].includes(pageId)) {
+        ws.innerHTML = renderBackHomeBar() + renderGenericTable(db.servisler, ['plaka', 'islemTipi', 'tarih', 'km', 'tutar', 'aciklama'], ['Plaka', 'İşlem Tipi', 'Tarih', 'KM', 'Tutar (₺)', 'Açıklama'], 'servisler', pageId, title, 'yeni_servis_bakim', 'Yeni Servis & Bakım');
+        return;
+    }
+
+    if (pageId === 'yeni_personel' || pageId === 'personel_listesi') {
+        ws.innerHTML = `
+        ${renderBackHomeBar()}
+        <div class="card-panel mb-3">
+            <h6 class="fw-bold mb-3">Personel Ekle</h6>
+            <form onsubmit="saveGeneric(event, 'personeller', 'personel_listesi', 'Personel Listesi')" class="row g-2">
+                <div class="col-md-3"><input type="text" name="adSoyad" class="form-control form-control-sm" placeholder="Ad Soyad *" required></div>
+                <div class="col-md-3"><input type="text" name="gorev" class="form-control form-control-sm" placeholder="Görev *" required></div>
+                <div class="col-md-3"><input type="text" name="telefon" class="form-control form-control-sm" placeholder="Telefon"></div>
+                <div class="col-md-2"><input type="number" name="maas" class="form-control form-control-sm" placeholder="Maaş (₺)"></div>
+                <div class="col-md-1"><button type="submit" class="btn btn-sm btn-primary w-100">Ekle</button></div>
+            </form>
+        </div>
+        ${renderGenericTable(db.personeller, ['adSoyad', 'gorev', 'telefon', 'maas'], ['Ad Soyad', 'Görev', 'Telefon', 'Maaş (₺)'], 'personeller', pageId, title)}`;
+        return;
+    }
+
+    const filteredRecords = db.digerIslemler.filter(x => x.modul === pageId);
+    const hasAracSelector = ['arac_lastikleri', 'yeni_arac_gideri', 'yeni_mtv_gideri', 'yeni_muayene_gideri', 'hgs_gecis_listesi', 'trafik_ceza_listesi', 'ceza_gecis_islemleri'].includes(pageId);
+
+    ws.innerHTML = `
+    ${renderBackHomeBar()}
+    <div class="card-panel mb-3">
+        <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="fa-solid fa-folder-plus me-2"></i>${title} — Yeni Kayıt Girişi</h6>
+        <form onsubmit="saveDynamicModule(event, '${pageId}', '${title}')">
+            <div class="row g-2">
+                ${hasAracSelector ? `
+                <div class="col-md-3">
+                    <label class="small fw-bold">İlgili Araç</label>
+                    <select name="aracPlaka" class="form-select form-select-sm">
+                        <option value="">-- Genel / Seçimsiz --</option>
+                        ${db.araclar.map(a => `<option value="${a.plaka}">${a.plaka} - ${formatAracFullLabel(a)}</option>`).join('')}
+                    </select>
+                </div>` : ''}
+                <div class="${hasAracSelector ? 'col-md-3' : 'col-md-4'}">
+                    <label class="small fw-bold">Başlık / Tanım / Belge No *</label>
+                    <input type="text" name="baslik" class="form-control form-control-sm" placeholder="${title} detayı..." required>
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold">Tarih</label>
+                    <input type="date" name="tarih" class="form-control form-control-sm" value="${today}">
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold">Tutar / Miktar (₺)</label>
+                    <input type="number" step="0.01" name="tutar" class="form-control form-control-sm" value="0">
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold">Açıklama / Durum</label>
+                    <input type="text" name="aciklama" class="form-control form-control-sm" placeholder="Not...">
+                </div>
+            </div>
+            <div class="mt-3"><button type="submit" class="btn btn-sm btn-primary fw-bold"><i class="fa-solid fa-plus me-1"></i> Kaydı Ekle</button></div>
+        </form>
+    </div>
+    <div class="card-panel">
+        <h6 class="fw-bold mb-3">${title} Kayıtları (${filteredRecords.length})</h6>
+        <div class="table-responsive">
+            <table class="table table-hover border">
+                <thead><tr><th>Plaka / Kod</th><th>Başlık / Tanım</th><th>Tarih</th><th>Tutar / Değer</th><th>Açıklama</th><th>İşlem</th></tr></thead>
+                <tbody>
+                    ${filteredRecords.length === 0 ? `<tr><td colspan="6" class="text-center text-muted py-4">Bu modülde henüz kayıt bulunmuyor.</td></tr>` :
+                    filteredRecords.map(r => `
+                    <tr>
+                        <td>${r.aracPlaka ? `<span class="badge bg-dark">${r.aracPlaka}</span>` : '<span class="text-muted">-</span>'}</td>
+                        <td class="fw-bold">${r.baslik}</td>
+                        <td>${r.tarih}</td>
+                        <td class="fw-bold text-primary">${Number(r.tutar).toLocaleString('tr-TR')} ₺</td>
+                        <td>${r.aciklama || '-'}</td>
+                        <td><button class="btn btn-sm btn-outline-danger" onclick="deleteItem('digerIslemler', '${r.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button></td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+        </div>
+    </div>`;
+}
+
+// ==========================================
+// 7. TABLOLAR VE KAYIT İŞLEMLERİ
+// ==========================================
+function renderKiraTable(list, showActions = false, pageId = '', title = '') {
+    return `
+    <div class="table-responsive">
+        <table class="table table-hover border">
+            <thead>
+                <tr><th>Sözleşme</th><th>Araç & Teknik Grup</th><th>Sürücüler & Müşteri</th><th>Çıkış / Dönüş</th><th>Tutar / Fatura</th><th>Durum</th>${showActions ? '<th>İşlem</th>' : ''}</tr>
+            </thead>
+            <tbody>
+                ${list.length === 0 ? `<tr><td colspan="7" class="text-center text-muted py-4">Kayıt bulunmuyor.</td></tr>` :
+                list.map(k => {
+                    const overdue = isKiraOverdue(k);
+                    const gecikmeGun = overdue ? Math.max(1, getDelayDays(k.donusTarih)) : 0;
+                    const surucuSayisi = k.suruculer ? k.suruculer.length : 1;
+                    const isClosed = k.durum && k.durum.toLowerCase().includes('kapal');
+                    return `
+                    <tr class="${overdue ? 'table-danger' : ''}">
+                        <td class="fw-bold small">${k.sozlesmeNo}<br><span class="text-muted fw-normal">${k.cikisLokasyon || ''}</span></td>
+                        <td>
+                            <span class="badge bg-dark fs-6">${k.plaka}</span>
+                            <div class="small fw-semibold text-primary mt-1">${k.aracLabel || ''}</div>
+                        </td>
+                        <td>
+                            <div class="fw-bold">${k.musteriAd}</div>
+                            <small class="text-muted">${k.telefon || ''} • <span class="badge bg-light text-dark border">${surucuSayisi} Sürücü</span></small>
+                        </td>
+                        <td class="small">
+                            Çıkış: ${k.cikisTarih} ${k.cikisSaat || ''}<br>
+                            Dönüş: <b>${k.donusTarih} ${k.donusSaat || ''}</b>
+                            ${isClosed && k.gercekDonusTarih ? `<br><span class="text-success">Teslim: ${k.gercekDonusTarih} (${k.donusKm || k.cikisKm} km)</span>` : ''}
+                        </td>
+                        <td>
+                            <div class="fw-bold text-success">${Number(k.toplamTutar).toLocaleString('tr-TR')} ₺</div>
+                            <button type="button" class="btn btn-xs py-0 px-1 mt-1 badge ${k.faturaKesildi ? 'bg-success' : 'bg-outline-secondary text-danger border border-danger'}" onclick="toggleKiraFatura('${k.id}', '${pageId}', '${title}')">
+                                <i class="fa-solid ${k.faturaKesildi ? 'fa-check' : 'fa-file-invoice'} me-1"></i>${k.faturaKesildi ? 'Fatura Kesildi' : 'Fatura Kesilmedi'}
+                            </button>
+                        </td>
+                        <td>
+                            ${overdue
+                                ? `<span class="badge bg-danger blink-badge"><i class="fa-solid fa-clock me-1"></i>GECİKTİ (${gecikmeGun} Gün)</span>`
+                                : (k.durum === 'Açık' ? `<span class="badge bg-warning text-dark">Kirada</span>` : `<span class="badge bg-secondary">Kapalı</span>`)}
+                        </td>
+                        ${showActions ? `<td>
+                            ${k.durum === 'Açık' ? `<button class="btn btn-sm btn-success fw-bold me-1" onclick="openCloseKiraModal('${k.id}')"><i class="fa-solid fa-key me-1"></i>Boşa Al</button>` : ''}
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kiralar', '${k.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
+                        </td>` : ''}
+                    </tr>`;
+                }).join('')}
+            </tbody>
+        </table>
+    </div>`;
+}
+
+function renderRezTable(list, showActions = false, pageId = '', title = '') {
+    return `
+    <div class="table-responsive">
+        <table class="table table-hover border">
+            <thead><tr><th>Rez No</th><th>Müşteri & Sürücü</th><th>Telefon</th><th>Araç / Grup</th><th>Tarihler</th><th>Tutar</th><th>Durum</th>${showActions ? '<th>İşlem</th>' : ''}</tr></thead>
+            <tbody>
+                ${list.length === 0 ? `<tr><td colspan="8" class="text-center text-muted py-4">Rezervasyon kaydı yok.</td></tr>` :
+                list.map(r => {
+                    const surucuSayisi = r.suruculer ? r.suruculer.length : 1;
+                    return `
+                    <tr>
+                        <td class="fw-bold">${r.rezNo}</td>
+                        <td><div class="fw-bold">${r.musteriAd}</div><small class="text-muted">${surucuSayisi} Sürücü</small></td>
+                        <td>${r.telefon}</td>
+                        <td><div class="fw-semibold text-primary">${r.aracLabel || r.aracGrup}</div>${r.plaka ? `<span class="badge bg-dark">${r.plaka}</span>` : ''}</td>
+                        <td class="small">${r.alisTarih} / ${r.iadeTarih}</td>
+                        <td class="fw-bold text-success">${Number(r.tutar).toLocaleString('tr-TR')} ₺</td>
+                        <td><span class="badge ${r.durum === 'Açık' ? 'bg-info text-dark' : 'bg-success'}">${r.durum}</span></td>
+                        ${showActions ? `<td>
+                            ${r.durum === 'Açık' ? `<button class="btn btn-sm btn-primary me-1" onclick="convertRezToKira('${r.id}')">Kiraya Çevir</button>` : ''}
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('rezervasyonlar', '${r.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
+                        </td>` : ''}
+                    </tr>`;
+                }).join('')}
+            </tbody>
+        </table>
+    </div>`;
+}
+
+function renderGenericTable(list, keys, headers, dbTable, pageId, title, addPageId = null, addBtnLabel = '') {
+    return `
+    <div class="card-panel">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-secondary">Kayıt: ${list.length}</span>
+            ${addPageId ? `<button class="btn btn-sm btn-primary" onclick="loadPage('${addPageId}', '${addBtnLabel}')">+ ${addBtnLabel}</button>` : ''}
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover border">
+                <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}<th>İşlem</th></tr></thead>
+                <tbody>
+                    ${list.length === 0 ? `<tr><td colspan="${headers.length + 1}" class="text-center text-muted py-4">Kayıt bulunmuyor.</td></tr>` :
+                    list.map(row => `
+                    <tr>
+                        ${keys.map(k => `<td>${row[k] || '-'}</td>`).join('')}
+                        <td><button class="btn btn-sm btn-outline-danger" onclick="deleteItem('${dbTable}', '${row.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button></td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+        </div>
+    </div>`;
+}
+
+function collectDriversFromForm(fd) {
+    const drivers = [];
+    for (let i = 1; i <= 5; i++) {
+        const ad = (fd.get(`surucu_${i}_ad`) || '').trim();
+        if (ad) {
+            drivers.push({
+                sira: i,
+                adSoyad: ad,
+                tcNo: fd.get(`surucu_${i}_tc`) || '',
+                ehliyetNo: fd.get(`surucu_${i}_ehliyet`) || '',
+                verilisTarih: fd.get(`surucu_${i}_verilis`) || '',
+                telefon: fd.get(`surucu_${i}_tel`) || ''
+            });
+        }
+    }
+    return drivers;
+}
+
+function saveArac(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const db = getDB();
+    const plaka = fd.get('plaka').toUpperCase().trim();
+    if (db.araclar.some(a => a.plaka === plaka)) {
+        showToast('Bu plaka zaten kayıtlı.', 'danger');
+        return;
+    }
+
+    db.araclar.push({
+        id: Date.now().toString(),
+        plaka: plaka,
+        marka: fd.get('marka'),
+        model: fd.get('model'),
+        yil: fd.get('yil'),
+        grup: fd.get('grup'),
+        yakit: fd.get('yakit'),
+        vites: fd.get('vites'),
+        renk: fd.get('renk'),
+        sasiNo: fd.get('sasiNo'),
+        motorNo: fd.get('motorNo'),
+        km: Number(fd.get('km')),
+        gunlukFiyat: Number(fd.get('gunlukFiyat')),
+        haftalikFiyat: Number(fd.get('haftalikFiyat') || 0),
+        aylikFiyat: Number(fd.get('aylikFiyat') || 0),
+        sube: fd.get('sube'),
+        trafikSigortaBitis: fd.get('trafikSigortaBitis'),
+        kaskoBitis: fd.get('kaskoBitis'),
+        muayeneBitis: fd.get('muayeneBitis'),
+        mtvDurum: fd.get('mtvDurum'),
+        durum: 'Boş'
+    });
+    saveDB(db);
+    showToast('Araç kaydedildi.');
+    loadPage('tum_araclar', 'Tüm Araçlar', 'Araçlar');
+}
+
+function quickRentArac(aracId) {
+    pendingRezForKira = { aracId: aracId };
+    loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira');
+}
+
+function saveKira(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const db = getDB();
+    const arac = db.araclar.find(a => a.id === fd.get('aracId'));
+    if (!arac) {
+        showToast('Lütfen geçerli bir boş araç seçiniz.', 'danger');
+        return;
+    }
+
+    const suruculer = collectDriversFromForm(fd);
+    arac.durum = 'Kirada';
+    if (Number(fd.get('cikisKm')) > arac.km) arac.km = Number(fd.get('cikisKm'));
+
+    db.kiralar.push({
+        id: Date.now().toString(),
+        sozlesmeNo: 'KRA-' + Math.floor(10000 + Math.random() * 90000),
+        aracId: arac.id,
+        plaka: arac.plaka,
+        aracLabel: formatAracFullLabel(arac),
+        musteriAd: fd.get('musteriAd'),
+        tcNo: fd.get('tcNo') || (suruculer[0]?.tcNo || ''),
+        telefon: fd.get('telefon'),
+        suruculer: suruculer,
+        cikisLokasyon: fd.get('cikisLokasyon'),
+        donusLokasyon: fd.get('donusLokasyon'),
+        cikisTarih: fd.get('cikisTarih'),
+        cikisSaat: fd.get('cikisSaat'),
+        donusTarih: fd.get('donusTarih'),
+        donusSaat: fd.get('donusSaat'),
+        cikisKm: Number(fd.get('cikisKm') || arac.km),
+        kmLimit: Number(fd.get('kmLimit') || 300),
+        cikisYakit: fd.get('cikisYakit'),
+        gunlukUcret: Number(fd.get('gunlukUcret')),
+        depozito: Number(fd.get('depozito') || 0),
+        odemeTipi: fd.get('odemeTipi'),
+        toplamTutar: Number(fd.get('toplamTutar')),
+        notlar: fd.get('notlar'),
+        kabisBildirildi: fd.get('kabisBildirildi') === 'on',
+        faturaKesildi: fd.get('faturaKesildi') === 'on',
+        personel: currentUser.kullaniciAdi,
+        durum: 'Açık'
+    });
+    saveDB(db);
+    showToast(`Kira sözleşmesi başlatıldı (${suruculer.length} sürücü tanımlandı).`);
+    loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
+}
+
+function saveRezervasyon(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const db = getDB();
+    const arac = db.araclar.find(a => a.id === fd.get('aracId'));
+    const suruculer = collectDriversFromForm(fd);
+
+    db.rezervasyonlar.push({
+        id: Date.now().toString(),
+        rezNo: 'REZ-' + Math.floor(10000 + Math.random() * 90000),
+        aracId: arac ? arac.id : '',
+        plaka: arac ? arac.plaka : '',
+        aracLabel: arac ? formatAracFullLabel(arac) : fd.get('aracGrup'),
+        musteriAd: fd.get('musteriAd'),
+        telefon: fd.get('telefon'),
+        suruculer: suruculer,
+        kaynak: fd.get('kaynak'),
+        aracGrup: arac ? arac.grup : fd.get('aracGrup'),
+        alisTarih: fd.get('cikisTarih'),
+        iadeTarih: fd.get('donusTarih'),
+        tutar: Number(fd.get('toplamTutar')),
+        durum: 'Açık'
+    });
+    saveDB(db);
+    showToast(`Rezervasyon kaydedildi (${suruculer.length} sürücü).`);
+    loadPage('acik_rezervasyonlar', 'Açık Rezervasyonlar', 'Rezervasyon');
+}
+
+function convertRezToKira(rezId) {
+    const db = getDB();
+    const rez = db.rezervasyonlar.find(r => r.id === rezId);
+    if (rez) {
+        rez.durum = 'Kiraya Dönüştü';
+        saveDB(db);
+        pendingRezForKira = {
+            aracId: rez.aracId,
+            musteriAd: rez.musteriAd,
+            telefon: rez.telefon,
+            alisTarih: rez.alisTarih,
+            iadeTarih: rez.iadeTarih,
+            tutar: rez.tutar
+        };
+        loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira');
+    }
+}
+
+function openCloseKiraModal(kiraId) {
+    const db = getDB();
+    const kira = db.kiralar.find(k => k.id === kiraId);
+    if (!kira) return;
+    document.getElementById('closeKiraId').value = kira.id;
+    document.getElementById('closeDonusTarih').value = getTodayStr();
+    document.getElementById('closeDonusKm').value = kira.cikisKm;
+    const cf = document.getElementById('closeFatura');
+    if (cf) cf.checked = !!kira.faturaKesildi;
+    document.getElementById('closeKiraInfo').innerHTML = `<b>Plaka:</b> ${kira.plaka} | <b>Müşteri:</b> ${kira.musteriAd} | <b>Çıkış KM:</b> ${kira.cikisKm}`;
+    new bootstrap.Modal(document.getElementById('closeKiraModal')).show();
+}
+
+function confirmCloseKira(e) {
+    e.preventDefault();
+    const kiraId = document.getElementById('closeKiraId').value;
+    const donusTarih = document.getElementById('closeDonusTarih').value;
+    const donusKm = Number(document.getElementById('closeDonusKm').value);
+    const ekstra = Number(document.getElementById('closeEkstraUcret').value || 0);
+    const not = document.getElementById('closeNot').value;
+
+    const db = getDB();
+    const kira = db.kiralar.find(k => k.id === kiraId);
+    if (kira) {
+        kira.durum = 'Kapalı';
+        kira.gercekDonusTarih = donusTarih;
+        kira.donusKm = donusKm;
+        kira.toplamTutar = Number(kira.toplamTutar) + ekstra;
+        kira.teslimNotu = not;
+        const cf = document.getElementById('closeFatura');
+        if (cf) kira.faturaKesildi = cf.checked;
+
+        const arac = db.araclar.find(a => a.id === kira.aracId);
+        if (arac) {
+            arac.durum = 'Boş';
+            if (donusKm > arac.km) arac.km = donusKm;
+        }
+        saveDB(db);
+        bootstrap.Modal.getInstance(document.getElementById('closeKiraModal')).hide();
+        showToast(`${kira.plaka} boşa alındı.`);
+        loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
+    }
+}
+
+function saveSigortaKasko(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const db = getDB();
+    const plaka = fd.get('plaka');
+    const tur = fd.get('tur');
+    const bitis = fd.get('bitis');
+
+    db.sigortalar.push({
+        id: Date.now().toString(),
+        plaka: plaka,
+        tur: tur,
+        sirket: fd.get('sirket'),
+        policeNo: fd.get('policeNo'),
+        baslangic: fd.get('baslangic'),
+        bitis: bitis,
+        tutar: Number(fd.get('tutar')),
+        odemeDurumu: fd.get('odemeDurumu')
+    });
+
+    const arac = db.araclar.find(a => a.plaka === plaka);
+    if (arac) {
+        if (tur === 'Kasko') arac.kaskoBitis = bitis;
+        if (tur === 'Trafik Sigortası') arac.trafikSigortaBitis = bitis;
+    }
+
+    saveDB(db);
+    showToast('Poliçe kaydedildi.');
+    loadPage('sigorta_kasko_yonetimi', 'Sigorta & Kasko Poliçe Listesi', 'Sigorta & Kasko');
+}
+
+function saveKullanici(e) {
+    e.preventDefault();
+    if (!isMasterUser(currentUser)) return;
+    const fd = new FormData(e.target);
+    const db = getDB();
+    const adSoyad = String(fd.get('adSoyad') || '').trim();
+    const kAdi = String(fd.get('kullaniciAdi') || '').trim();
+    const sifre = String(fd.get('sifre') || '');
+    const kademe = String(fd.get('kademe') || 'Kiralama Personeli').trim();
+    const sube = String(fd.get('sube') || 'Merkez').trim() || 'Merkez';
+
+    if (!adSoyad || !kAdi || !sifre) {
+        showToast('Lütfen ad soyad, kullanıcı adı ve şifre alanlarını doldurun.', 'danger');
+        return;
+    }
+    if (db.kullanicilar.some(u => u.kullaniciAdi.toLowerCase() === kAdi.toLowerCase())) {
+        showToast('Bu kullanıcı adı zaten kayıtlı.', 'danger');
+        return;
+    }
+
+    db.kullanicilar.push({
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+        adSoyad,
+        kullaniciAdi: kAdi,
+        sifre,
+        kademe,
+        sube,
+        durum: 'Aktif'
+    });
+    saveDB(db);
+    showToast(`${kAdi} kullanıcısı (${kademe}) eklendi.`);
+    loadPage('kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler', 'Kullanıcılar & Yetkiler');
+}
+
+function saveCari(e, tip) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const db = getDB();
+    db.cariler.push({
+        id: Date.now().toString(),
+        tip: tip,
+        unvan: fd.get('unvan'),
+        tcVergiNo: fd.get('tcVergiNo'),
+        telefon: fd.get('telefon'),
+        email: fd.get('email'),
+        adres: fd.get('adres'),
+        bakiye: Number(fd.get('bakiye') || 0)
+    });
+    saveDB(db);
+    showToast('Cari kaydedildi.');
+    loadPage('cari_listesi', 'Cari Listesi', 'Cariler');
+}
+
+function saveGeneric(e, dbTable, redirectPage, redirectTitle) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const obj = { id: Date.now().toString() };
+    fd.forEach((val, key) => obj[key] = val);
+    const db = getDB();
+    db[dbTable].push(obj);
+    saveDB(db);
+    showToast('Kaydedildi.');
+    loadPage(redirectPage, redirectTitle);
+}
+
+function saveDynamicModule(e, modulId, title) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const db = getDB();
+    db.digerIslemler.push({
+        id: Date.now().toString(),
+        modul: modulId,
+        aracPlaka: fd.get('aracPlaka') || '',
+        baslik: fd.get('baslik'),
+        tarih: fd.get('tarih'),
+        tutar: Number(fd.get('tutar') || 0),
+        aciklama: fd.get('aciklama')
+    });
+    saveDB(db);
+    showToast('Kaydedildi.');
+    loadPage(modulId, title);
+}
+
+function deleteItem(dbTable, id, pageId, title) {
+    if (!confirm('Kayıt silinsin mi?')) return;
+    const db = getDB();
+    db[dbTable] = db[dbTable].filter(item => item.id !== id);
+    saveDB(db);
+    showToast('Silindi.', 'warning');
+    loadPage(pageId, title);
+}
+
+function hesaplaAracSatis() {
+    const alis = Number(document.getElementById('shAlis').value);
+    const gelir = Number(document.getElementById('shGelir').value);
+    const gider = Number(document.getElementById('shGider').value);
+    const satis = Number(document.getElementById('shSatis').value);
+    const net = (gelir + satis) - (alis + gider);
+    const box = document.getElementById('shSonuc');
+    box.classList.remove('d-none', 'alert-info', 'alert-success', 'alert-danger');
+    box.classList.add(net >= 0 ? 'alert-success' : 'alert-danger');
+    box.innerHTML = `<strong>Net Sonuç:</strong> ${net.toLocaleString('tr-TR')} ₺ (${net >= 0 ? 'KAR' : 'ZARAR'})`;
+}
+
+function calcMusaitlikFiyat() {
+    const body = document.getElementById('mfTableBody');
+    if (!body) return;
+    const d1 = new Date(document.getElementById('mfAlis').value);
+    const d2 = new Date(document.getElementById('mfIade').value);
+    const ekstraGunluk = Number(document.getElementById('mfEkstra').value || 0);
+    let days = Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24));
+    if (days < 1) days = 1;
+
+    const bosAraclar = getDB().araclar.filter(a => a.durum === 'Boş');
+    if (bosAraclar.length === 0) {
+        body.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">Müsait boş araç yok.</td></tr>`;
+        return;
+    }
+    body.innerHTML = bosAraclar.map(a => {
+        const toplam = days * (Number(a.gunlukFiyat) + ekstraGunluk);
+        return `<tr>
+            <td class="fw-bold"><span class="badge bg-dark">${a.plaka}</span></td>
+            <td class="fw-semibold text-primary">${formatAracFullLabel(a)}</td>
+            <td>${a.grup}</td>
+            <td>${Number(a.gunlukFiyat).toLocaleString('tr-TR')} ₺</td>
+            <td>${days} Gün</td>
+            <td class="fw-bold text-success">${toplam.toLocaleString('tr-TR')} ₺</td>
+            <td><button class="btn btn-sm btn-primary" onclick="quickRentArac('${a.id}')">Hemen Kirala</button></td>
+        </tr>`;
+    }).join('');
+}
+
+function exportBackup() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(localStorage.getItem(DB_KEY) || '{}');
+    const a = document.createElement('a');
+    a.setAttribute("href", dataStr);
+    a.setAttribute("download", "rentacar_yedek_" + getTodayStr() + ".json");
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+
+function resetSystem() {
+    if (!isMasterUser(currentUser)) return;
+    if (confirm('Tüm veriler sıfırlansın mı?')) {
+        localStorage.removeItem(DB_KEY);
+        localStorage.removeItem(SESSION_KEY);
+        location.reload();
+    }
+}
+
+// ==========================================
+// 8. BAŞLATMA & OTURUM KONTROLÜ
+// ==========================================
+renderSidebar();
+const savedSessionRaw = localStorage.getItem(SESSION_KEY);
+if (savedSessionRaw) {
+    try {
+        const sess = JSON.parse(savedSessionRaw);
+        const db = getDB();
+        const active = db.kullanicilar.find(u => u.id === sess.userId && u.durum !== 'Pasif');
+        if (active) {
+            activateSession(active);
+        }
+    } catch (e) {
+        localStorage.removeItem(SESSION_KEY);
+    }
+}
+</script>
+<script>
+// ================= EKLENTİ KATMANI: AI + KABİS + ARAÇ SAYFALARI + MODÜL FORMLARI =================
+(function(){
+const T=()=>getTodayStr();
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TL=n=>Number(n||0).toLocaleString('tr-TR')+' ₺';
+const uid=()=>Date.now().toString()+Math.random().toString(36).slice(2,6);
+const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5)+1;
+const ov=(s1,e1,s2,e2)=>{const s=s1>s2?s1:s2,e=e1<e2?e1:e2;return e>=s?dd(s,e):0;};
+const _g=window.getDB;
+window.getDB=function(){const d=_g();d.kabisKayitlari=d.kabisKayitlari||[];return d;};
+const kiraOf=(db,a)=>db.kiralar.find(k=>k.aracId===a.id&&k.durum==='Açık');
+const rezList=(db,a)=>db.rezervasyonlar.filter(r=>r.aracId===a.id&&r.durum==='Açık'&&r.iadeTarih>=T()).sort((x,y)=>x.alisTarih.localeCompare(y.alisTarih));
+const kabisOf=(db,p)=>db.kabisKayitlari.find(x=>x.plaka===p&&x.durum==='Aktif');
+const dn=d=>d==='Serviste'?'Sanayide':d;
+const bc=d=>d==='Boş'?'bg-success':d==='Kirada'?'bg-warning text-dark':'bg-secondary';
+(function(){const db=getDB();let c=0;db.kiralar.forEach(k=>{if(k.durum==='Açık'&&k.kabisBildirildi&&!kabisOf(db,k.plaka)){db.kabisKayitlari.push({id:uid(),plaka:k.plaka,kiraId:k.id,musteri:k.musteriAd,tc:k.tcNo||'',tarih:k.cikisTarih,durum:'Aktif'});c=1;}});if(c)saveDB(db);})();
+
+function stats(db){const t=T(),o={toplam:db.araclar.length,bos:0,kirada:0,sanayi:0,rez:0,musait:0};
+ const ids=new Set(db.rezervasyonlar.filter(r=>r.durum==='Açık'&&r.aracId&&r.iadeTarih>=t).map(r=>r.aracId));
+ db.araclar.forEach(a=>{if(a.durum==='Boş')o.bos++;else if(a.durum==='Kirada')o.kirada++;else if(a.durum==='Serviste')o.sanayi++;if(ids.has(a.id))o.rez++;if(a.durum==='Boş'&&!ids.has(a.id))o.musait++;});
+ o.atanmamis=db.rezervasyonlar.filter(r=>r.durum==='Açık'&&!r.aracId&&r.iadeTarih>=t).length;return o;}
+function kabisFark(db){return{
+ kiradaYok:db.kiralar.filter(k=>k.durum==='Açık'&&!kabisOf(db,k.plaka)),
+ kabisteYok:db.kabisKayitlari.filter(x=>x.durum==='Aktif'&&!db.kiralar.some(k=>k.durum==='Açık'&&k.plaka===x.plaka))};}
+const refresh=()=>{if(window.__cur)loadPage(...window.__cur);const m=document.getElementById('aiModal');if(m&&m.classList.contains('show'))renderAI();};
+
+window.kabisEkle=(p,kid)=>{const db=getDB();if(!kabisOf(db,p)){const k=db.kiralar.find(x=>x.id===kid);db.kabisKayitlari.push({id:uid(),plaka:p,kiraId:kid||'',musteri:k?.musteriAd||'',tc:k?.tcNo||'',tarih:T(),durum:'Aktif'});if(k)k.kabisBildirildi=true;saveDB(db);}showToast(p+' KABİS\'e kaydedildi.');refresh();};
+window.kabisKapat=id=>{const db=getDB(),x=db.kabisKayitlari.find(y=>y.id===id);if(x){x.durum='Kapalı';x.kapanis=T();saveDB(db);}showToast('KABİS kaydı kapatıldı.');refresh();};
+window.saveKabis=e=>{e.preventDefault();const fd=new FormData(e.target),db=getDB(),p=fd.get('plaka');if(kabisOf(db,p)){showToast('Bu plaka için aktif KABİS kaydı var.','danger');return;}
+ const k=db.kiralar.find(x=>x.plaka===p&&x.durum==='Açık');db.kabisKayitlari.push({id:uid(),plaka:p,kiraId:k?k.id:'',musteri:fd.get('musteri')||k?.musteriAd||'',tc:fd.get('tc')||k?.tcNo||'',tarih:fd.get('tarih'),durum:'Aktif'});if(k)k.kabisBildirildi=true;saveDB(db);showToast('KABİS bildirimi kaydedildi.');refresh();};
+window.aracSanayi=(id,on)=>{const db=getDB(),a=db.araclar.find(x=>x.id===id);if(!a)return;
+ if(on&&a.durum==='Boş'){a.durum='Serviste';db.servisler.push({id:uid(),plaka:a.plaka,islemTipi:'Sanayiye alındı',tarih:T(),km:a.km,tutar:0,aciklama:''});}
+ else if(!on&&a.durum==='Serviste')a.durum='Boş';saveDB(db);showToast(a.plaka+(on?' sanayiye alındı.':' sanayiden çıkarıldı, boşta.'));refresh();};
+window.aracFiltre=v=>{const s=document.getElementById('aracDurumFilter');if(s){s.value=v;filterAracTable();}};
+
+const _sk=window.saveKira;window.saveKira=function(e){const fd=new FormData(e.target);
+ if(fd.get('donusTarih')<fd.get('cikisTarih')){showToast('Dönüş tarihi çıkıştan önce olamaz.','danger');return;}
+ const on=fd.get('kabisBildirildi')==='on',n=getDB().kiralar.length;_sk(e);const db=getDB();
+ if(db.kiralar.length>n&&on){const k=db.kiralar[db.kiralar.length-1];if(!kabisOf(db,k.plaka)){db.kabisKayitlari.push({id:uid(),plaka:k.plaka,kiraId:k.id,musteri:k.musteriAd,tc:k.tcNo||'',tarih:k.cikisTarih,durum:'Aktif'});saveDB(db);}}};
+const _cc=window.confirmCloseKira;window.confirmCloseKira=function(e){const id=document.getElementById('closeKiraId').value,ck=document.getElementById('closeKabis')?.checked;_cc(e);
+ if(ck){const db=getDB(),k=db.kiralar.find(x=>x.id===id);if(k){db.kabisKayitlari.forEach(x=>{if(x.durum==='Aktif'&&(x.kiraId===id||x.plaka===k.plaka)){x.durum='Kapalı';x.kapanis=T();}});saveDB(db);}}};
+const _di=window.deleteItem;window.deleteItem=function(tb,id,pg,ti){let acik=null;if(tb==='kiralar')acik=getDB().kiralar.find(k=>k.id===id&&k.durum==='Açık');
+ if(tb==='araclar'){const db=getDB(),a=db.araclar.find(x=>x.id===id);if(a&&a.durum==='Kirada'){showToast('Kiradaki araç silinemez. Önce sözleşmeyi kapatın.','danger');return;}}
+ _di(tb,id,pg,ti);if(acik){const db=getDB();if(!db.kiralar.some(k=>k.id===id)){const a=db.araclar.find(x=>x.id===acik.aracId);if(a&&a.durum==='Kirada')a.durum='Boş';db.kabisKayitlari.forEach(x=>{if(x.durum==='Aktif'&&x.kiraId===id){x.durum='Kapalı';x.kapanis=T();}});saveDB(db);loadPage(pg,ti);}}};
+const _sr=window.saveRezervasyon;window.saveRezervasyon=function(e){const fd=new FormData(e.target),id=fd.get('aracId'),s=fd.get('cikisTarih'),b=fd.get('donusTarih');
+ if(s>b){showToast('İade tarihi alıştan önce olamaz.','danger');return;}
+ if(id){const db=getDB(),c=db.rezervasyonlar.find(r=>r.aracId===id&&r.durum==='Açık'&&r.alisTarih<=b&&r.iadeTarih>=s)||db.kiralar.find(k=>k.aracId===id&&k.durum==='Açık'&&k.cikisTarih<=b&&k.donusTarih>=s);
+  if(c){showToast('Bu araç seçilen tarihlerde zaten dolu (kira/rezervasyon çakışması).','danger');return;}}_sr(e);};
+const _sg=window.saveGeneric;window.saveGeneric=function(e,tb,rp,rt){const fd=new FormData(e.target),sn=tb==='servisler'&&fd.get('sanayiyeAl')==='on',pl=fd.get('plaka');_sg(e,tb,rp,rt);
+ if(sn){const db=getDB(),a=db.araclar.find(x=>x.plaka===pl);if(a&&a.durum==='Boş'){a.durum='Serviste';saveDB(db);showToast(pl+' sanayiye alındı.','warning');}else if(a&&a.durum==='Kirada')showToast('Araç kirada, durum değiştirilmedi.','danger');}};
+
+const bar=x=>renderBackHomeBar(x||'');
+const ARB=`<button class="btn btn-sm btn-primary" onclick="loadPage('yeni_arac','Yeni Araç','Araçlar')"><i class="fa-solid fa-plus me-1"></i> Yeni Araç Ekle</button>`;
+const tbl=(h,r)=>`<div class="card-panel"><div class="table-responsive"><table class="table table-hover border"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.length?r.join(''):`<tr><td colspan="${h.length}" class="text-center text-muted py-4">Kayıt yok.</td></tr>`}</tbody></table></div></div>`;
+const rb=(db,a)=>{let h=`<span class="badge ${bc(a.durum)}">${dn(a.durum)}</span>`;const r=rezList(db,a)[0];if(r)h+=` <span class="badge bg-info text-dark" title="${r.alisTarih} → ${r.iadeTarih}">Rez: ${r.alisTarih}</span>`;return h;};
+const act=(a,id,ti)=>`<button class="btn btn-sm btn-outline-primary mb-1" onclick="aracDuzenle('${a.id}')"><i class="fa-solid fa-pen me-1"></i>Düzenle</button> `+(a.durum==='Boş'?`<button class="btn btn-sm btn-primary mb-1" onclick="quickRentArac('${a.id}')">Kirala</button> <button class="btn btn-sm btn-outline-secondary mb-1" onclick="aracSanayi('${a.id}',1)">Sanayiye Al</button>`:a.durum==='Serviste'?`<button class="btn btn-sm btn-success mb-1" onclick="aracSanayi('${a.id}',0)">Sanayiden Çıkar</button>`:'')+` <button class="btn btn-sm btn-outline-danger mb-1" onclick="deleteItem('araclar','${a.id}','${id}','${ti}')"><i class="fa-solid fa-trash"></i></button>`;
+const exp=d=>{const t=T();return !d?'-':`<span class="${d<t?'text-danger fw-bold':d<=addDaysStr(30)?'text-warning fw-bold':''}">${d}</span>`;};
+function shell(ws,heads,list,row,top){ws.innerHTML=`${bar(ARB)}${top||''}<div class="card-panel"><div class="row g-2 mb-3 align-items-center bg-light p-3 rounded border"><div class="col-md-6"><div class="input-group"><span class="input-group-text bg-primary text-white"><i class="fa-solid fa-magnifying-glass"></i></span><input type="text" id="aracSearchInput" class="form-control" placeholder="Plaka, marka/model, şasi, motor, renk, şube ara..." onkeyup="filterAracTable()"></div></div><div class="col-md-3"><select id="aracDurumFilter" class="form-select" onchange="filterAracTable()"><option value="ALL">Tüm Durumlar</option><option value="Boş">Boş</option><option value="Kirada">Kirada</option><option value="Serviste">Sanayide</option></select></div><div class="col-md-3 text-md-end"><span class="badge bg-dark fs-6" id="aracCountBadge">Gösterilen Araç: ${list.length}</span></div></div><div class="table-responsive"><table class="table table-hover border" id="aracMasterTable"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${list.length?list.map(a=>`<tr data-search="${E((a.plaka+' '+formatAracFullLabel(a)+' '+a.grup+' '+(a.renk||'')+' '+(a.sasiNo||'')+' '+(a.motorNo||'')+' '+(a.sube||'')).toLowerCase())}" data-durum="${a.durum}">${row(a)}</tr>`).join(''):`<tr><td colspan="${heads.length}" class="text-center text-muted py-4">Araç kaydı bulunmuyor.</td></tr>`}</tbody></table></div></div>`;}
+const NEW={};
+const pl=a=>`<td><span class="badge bg-dark fs-6">${E(a.plaka)}</span><div class="small text-muted">${E(a.sube||'Merkez')}</div></td>`;
+const lbl=a=>`<td><div class="fw-bold text-primary">${E(formatAracFullLabel(a))}</div><small class="text-muted">Paket: ${E(a.model)}</small></td>`;
+
+NEW.arac_listesi=(ws,db,t,ti,id)=>shell(ws,['Plaka','Araç (Marka Model - Vites - Yakıt)','Grup','Yıl','KM','Günlük Fiyat','Durum','İşlem'],db.araclar,a=>`${pl(a)}${lbl(a)}<td>${E(a.grup)}</td><td>${E(a.yil)}</td><td>${Number(a.km).toLocaleString('tr-TR')} km</td><td>${TL(a.gunlukFiyat)}</td><td>${rb(db,a)}</td><td>${act(a,id,ti)}</td>`);
+NEW.bos_araclar=(ws,db,t,ti,id)=>{const s=stats(db);shell(ws,['Plaka','Araç','Grup / Renk','KM','Günlük Fiyat','Yaklaşan Rezervasyon','İşlem'],db.araclar.filter(a=>a.durum==='Boş'),a=>{const r=rezList(db,a)[0];return `${pl(a)}${lbl(a)}<td>${E(a.grup)}<br><small>${E(a.renk||'-')}</small></td><td>${Number(a.km).toLocaleString('tr-TR')}</td><td>${TL(a.gunlukFiyat)}</td><td>${r?`<span class="badge bg-info text-dark">${r.alisTarih} → ${r.iadeTarih}</span><br><small>${E(r.musteriAd)}</small>`:'<span class="text-success small fw-bold">Rezervasyon yok</span>'}</td><td>${act(a,id,ti)}</td>`;},`<div class="alert alert-success py-2 small"><b>${s.bos}</b> boş araç var; bunların <b>${s.musait}</b> tanesinin rezervasyonu yok (hemen kiralanabilir).</div>`);};
+NEW.tum_araclar=(ws,db,t,ti,id)=>{const s=stats(db),c=(l,v,k,f)=>`<div class="col-6 col-md"><div class="stat-card ${f!==null?'clickable':''} border-start border-4 border-${k}" ${f!==null?`onclick="aracFiltre('${f}')"`:''}><div class="small fw-bold text-muted">${l}</div><div class="fs-4 fw-bold">${v}</div></div></div>`;
+ shell(ws,['Plaka','Araç','Grup','Durum','Şu An Kimde / Nerede','Dönüş / Müsait Olacağı','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),sv=db.servisler.filter(x=>x.plaka===a.plaka).sort((x,y)=>(y.tarih||'').localeCompare(x.tarih||''))[0];
+  const kim=k?`<b>${E(k.musteriAd)}</b><br><small>${E(k.sozlesmeNo)}</small>`:a.durum==='Serviste'?`Sanayide${sv?': '+E(sv.islemTipi):''}`:`Şubede: ${E(a.sube||'Merkez')}`;
+  const don=k?`${k.donusTarih}${k.donusTarih<T()?' <span class="badge bg-danger">GECİKTİ</span>':''}`:'-';
+  return `${pl(a)}${lbl(a)}<td>${E(a.grup)}</td><td>${rb(db,a)}</td><td>${kim}</td><td>${don}</td><td>${act(a,id,ti)}</td>`;},
+ `<div class="row g-2 mb-3">${c('TOPLAM',s.toplam,'dark','ALL')}${c('BOŞ',s.bos,'success','Boş')}${c('KİRADA',s.kirada,'warning','Kirada')}${c('SANAYİDE',s.sanayi,'secondary','Serviste')}${c('REZERVASYONDA',s.rez,'info',null)}</div>`);};
+NEW.detayli_arac_listesi=(ws,db,t,ti,id)=>shell(ws,['Plaka','Araç & Teknik Grup','Sınıf / Renk / Yıl','Şasi & Motor No','Güncel KM','Tarife (Gün/Hafta/Ay)','Trafik / Kasko / Muayene','MTV','KABİS','Durum & Detay','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),r=rezList(db,a)[0];
+ return `${pl(a)}${lbl(a)}<td class="small"><b>${E(a.grup)}</b><br>${E(a.renk||'-')} / ${E(a.yil)}</td><td class="small text-muted">Şasi: ${E(a.sasiNo||'-')}<br>Motor: ${E(a.motorNo||'-')}</td><td class="fw-bold">${Number(a.km).toLocaleString('tr-TR')} km</td><td class="small"><b class="text-success">${TL(a.gunlukFiyat)}</b>/gün<br>Hft: ${TL(a.haftalikFiyat)} | Ay: ${TL(a.aylikFiyat)}</td><td class="small">Trafik: ${exp(a.trafikSigortaBitis)}<br>Kasko: ${exp(a.kaskoBitis)}<br>Muayene: ${exp(a.muayeneBitis)}</td><td class="small">${E(a.mtvDurum||'-')}</td><td>${kabisOf(db,a.plaka)?'<span class="badge bg-success">KABİS\'te</span>':'<span class="badge bg-light text-dark border">Yok</span>'}</td><td>${rb(db,a)}<div class="small mt-1">${k?'Kiracı: '+E(k.musteriAd)+' (dönüş '+k.donusTarih+')':''}${r?'<br>Rez: '+E(r.musteriAd):''}</div></td><td>${act(a,id,ti)}</td>`;});
+NEW.arac_park_durumu=(ws,db)=>{const g={};db.araclar.forEach(a=>(g[a.sube||'Merkez']=g[a.sube||'Merkez']||[]).push(a));
+ ws.innerHTML=bar(ARB)+`<div class="row g-3">${Object.keys(g).map(k=>{const l=g[k],c=d=>l.filter(a=>a.durum===d).length;return `<div class="col-md-6"><div class="card-panel"><div class="d-flex justify-content-between flex-wrap gap-1 mb-2"><h6 class="fw-bold mb-0"><i class="fa-solid fa-location-dot text-primary me-1"></i>${E(k)} (${l.length})</h6><span><span class="badge bg-success">Boş ${c('Boş')}</span> <span class="badge bg-warning text-dark">Kirada ${c('Kirada')}</span> <span class="badge bg-secondary">Sanayi ${c('Serviste')}</span></span></div><div class="d-flex flex-wrap gap-1">${l.map(a=>`<span class="badge ${bc(a.durum)} fs-6" title="${E(formatAracFullLabel(a))} - ${dn(a.durum)}">${E(a.plaka)}</span>`).join('')}</div></div></div>`;}).join('')||'<div class="alert alert-info">Araç yok.</div>'}</div>`;};
+NEW.arac_gunluk_durum=(ws,db)=>{ws.innerHTML=bar()+tbl(['Plaka','Araç','Bugünkü Durum','Kimde','Dönüş / Gecikme','Sonraki Rezervasyon','KABİS'],db.araclar.map(a=>{const k=kiraOf(db,a),r=rezList(db,a)[0],g=k&&k.donusTarih<T()?getDelayDays(k.donusTarih):0;
+ return `<tr>${pl(a)}<td class="fw-semibold text-primary">${E(formatAracFullLabel(a))}</td><td>${rb(db,a)}</td><td>${k?E(k.musteriAd):'-'}</td><td>${k?k.donusTarih+(g?` <span class="badge bg-danger">${g} gün gecikti</span>`:''):'-'}</td><td>${r?`${r.alisTarih} → ${r.iadeTarih} • ${E(r.musteriAd)}`:'-'}</td><td>${kabisOf(db,a.plaka)?'<span class="badge bg-success">Var</span>':(k?'<span class="badge bg-danger">EKSİK</span>':'-')}</td></tr>`;}));};
+NEW.km_detay_listesi=(ws,db)=>{ws.innerHTML=bar()+tbl(['Plaka','Araç','Güncel KM','Kiralamalarda Yapılan KM','Son Servis KM','Servisten Beri KM','Bakım Durumu'],db.araclar.map(a=>{
+ const kt=db.kiralar.filter(k=>k.plaka===a.plaka&&k.durum==='Kapalı'&&k.donusKm>k.cikisKm).reduce((s,k)=>s+(k.donusKm-k.cikisKm),0);
+ const sv=db.servisler.filter(x=>x.plaka===a.plaka&&Number(x.km)>0).sort((x,y)=>(y.tarih||'').localeCompare(x.tarih||''))[0],sk=sv?Number(sv.km):null,fark=sk!==null?a.km-sk:null;
+ return `<tr>${pl(a)}<td class="fw-semibold text-primary">${E(formatAracFullLabel(a))}</td><td class="fw-bold">${Number(a.km).toLocaleString('tr-TR')}</td><td>${kt.toLocaleString('tr-TR')} km</td><td>${sk!==null?sk.toLocaleString('tr-TR'):'-'}</td><td>${fark!==null?fark.toLocaleString('tr-TR'):'-'}</td><td>${fark===null?'<span class="badge bg-light text-dark border">Servis kaydı yok</span>':fark>=10000?'<span class="badge bg-danger">Bakım gerekli</span>':fark>=8000?'<span class="badge bg-warning text-dark">Yaklaşıyor</span>':'<span class="badge bg-success">Normal</span>'}</td></tr>`;}));};
+function events(db,p){const ev=[];db.kiralar.forEach(k=>{ev.push({d:k.cikisTarih,p:k.plaka,t:'Kira Çıkışı',x:`${k.musteriAd} • ${k.sozlesmeNo}`,km:k.cikisKm});if(k.durum==='Kapalı')ev.push({d:k.gercekDonusTarih,p:k.plaka,t:'Kira Dönüşü',x:`${k.musteriAd} • ${k.sozlesmeNo}`,km:k.donusKm});});
+ db.rezervasyonlar.forEach(r=>ev.push({d:r.alisTarih,p:r.plaka,t:'Rezervasyon ('+r.durum+')',x:`${r.musteriAd} • ${r.rezNo}`,km:''}));db.servisler.forEach(s=>ev.push({d:s.tarih,p:s.plaka,t:'Servis / Sanayi',x:s.islemTipi,km:s.km}));
+ return ev.filter(e=>e.p&&(!p||e.p===p)).sort((a,b)=>(b.d||'').localeCompare(a.d||''));}
+window.hrkRender=()=>{const db=getDB(),p=document.getElementById('hrkPlaka').value;document.getElementById('hrkBox').innerHTML=tbl(['Tarih','Plaka','Hareket','Detay','KM'],events(db,p).map(e=>`<tr><td>${e.d||'-'}</td><td><span class="badge bg-dark">${E(e.p)}</span></td><td><span class="badge ${/Çıkış/.test(e.t)?'bg-primary':/Dönüş/.test(e.t)?'bg-success':/Rez/.test(e.t)?'bg-warning text-dark':'bg-secondary'}">${e.t}</span></td><td>${E(e.x)}</td><td>${e.km!==''&&e.km!=null?Number(e.km).toLocaleString('tr-TR'):'-'}</td></tr>`));};
+NEW.arac_hareket_raporu=(ws,db)=>{ws.innerHTML=bar()+`<div class="card-panel mb-3"><label class="small fw-bold">Araç Filtresi</label><select id="hrkPlaka" class="form-select w-auto" onchange="hrkRender()"><option value="">Tüm Araçlar</option>${db.araclar.map(a=>`<option value="${E(a.plaka)}">${E(a.plaka)} - ${E(formatAracFullLabel(a))}</option>`).join('')}</select></div><div id="hrkBox"></div>`;hrkRender();};
+window.trhRender=()=>{const db=getDB(),s=document.getElementById('trhS').value,e=document.getElementById('trhE').value;if(!s||!e||e<s){document.getElementById('trhBox').innerHTML='<div class="alert alert-warning">Geçerli bir tarih aralığı seçin.</div>';return;}const tot=dd(s,e),t=T();
+ document.getElementById('trhBox').innerHTML=tbl(['Plaka','Araç',`Kirada Gün`,'Rezervasyon Gün','Boş Gün','Doluluk %','Şu Anki Durum'],db.araclar.map(a=>{let kg=0,rg=0;db.kiralar.filter(k=>k.aracId===a.id).forEach(k=>{const en=k.gercekDonusTarih||(k.durum==='Açık'&&k.donusTarih<t?t:k.donusTarih);kg+=ov(s,e,k.cikisTarih,en);});
+  rezList(db,a).concat(db.rezervasyonlar.filter(r=>r.aracId===a.id&&r.durum!=='Açık'&&r.iadeTarih<t)).forEach(r=>{rg+=ov(s,e,r.alisTarih,r.iadeTarih);});kg=Math.min(kg,tot);rg=Math.min(rg,tot-kg);
+  return `<tr>${pl(a)}<td class="fw-semibold text-primary">${E(formatAracFullLabel(a))}</td><td>${kg}</td><td>${rg}</td><td>${tot-kg-rg}</td><td><div class="progress" style="height:18px"><div class="progress-bar" style="width:${Math.round(kg/tot*100)}%">%${Math.round(kg/tot*100)}</div></div></td><td>${rb(db,a)}</td></tr>`;}));};
+NEW.tarih_arac_raporu=(ws)=>{const t=T();ws.innerHTML=bar()+`<div class="card-panel mb-3"><div class="row g-2 align-items-end"><div class="col-md-3"><label class="small fw-bold">Başlangıç</label><input type="date" id="trhS" class="form-control" value="${t.slice(0,8)}01" onchange="trhRender()"></div><div class="col-md-3"><label class="small fw-bold">Bitiş</label><input type="date" id="trhE" class="form-control" value="${t}" onchange="trhRender()"></div></div></div><div id="trhBox"></div>`;trhRender();};
+
+function kbBoxes(f){const a=f.kiradaYok,b=f.kabisteYok;return `<div class="card-panel mb-3 border-danger"><h6 class="fw-bold text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Kirada olup KABİS'te olmayan araçlar (${a.length})</h6>${tbl(['Plaka','Müşteri','Çıkış','İşlem'],a.map(k=>`<tr><td><span class="badge bg-dark">${E(k.plaka)}</span></td><td>${E(k.musteriAd)}</td><td>${k.cikisTarih}</td><td><button class="btn btn-sm btn-danger" onclick="kabisEkle('${E(k.plaka)}','${k.id}')">KABİS'e Kaydet</button></td></tr>`)).replace('card-panel','')}</div>
+<div class="card-panel border-warning"><h6 class="fw-bold text-warning"><i class="fa-solid fa-triangle-exclamation me-1"></i>KABİS'te olup kirada olmayan araçlar (${b.length})</h6>${tbl(['Plaka','Müşteri','KABİS Tarihi','İşlem'],b.map(x=>`<tr><td><span class="badge bg-dark">${E(x.plaka)}</span></td><td>${E(x.musteri||'-')}</td><td>${x.tarih}</td><td><button class="btn btn-sm btn-warning" onclick="kabisKapat('${x.id}')">KABİS'i Kapat</button></td></tr>`)).replace('card-panel','')}</div>`;}
+NEW.kabis_kontrol=(ws,db)=>{ws.innerHTML=bar()+kbBoxes(kabisFark(db));};
+NEW.kabis_raporu=(ws,db,t,ti,id)=>{ws.innerHTML=bar()+`<div class="card-panel mb-3"><h6 class="fw-bold text-primary">Yeni KABİS Bildirimi</h6><form onsubmit="saveKabis(event)" class="row g-2"><div class="col-md-3"><select name="plaka" class="form-select form-select-sm" required><option value="">-- Araç --</option>${db.araclar.map(a=>`<option value="${E(a.plaka)}">${E(a.plaka)} - ${E(formatAracFullLabel(a))}</option>`).join('')}</select></div><div class="col-md-3"><input name="musteri" class="form-control form-control-sm" placeholder="Müşteri (boşsa kiradan alınır)"></div><div class="col-md-2"><input name="tc" class="form-control form-control-sm" placeholder="TC / Pasaport"></div><div class="col-md-2"><input type="date" name="tarih" class="form-control form-control-sm" value="${t}" required></div><div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Bildir</button></div></form></div>`+
+ tbl(['Plaka','Müşteri','TC','Bildirim','Kapanış','Durum','Kirada mı?','İşlem'],db.kabisKayitlari.slice().reverse().map(x=>{const k=db.kiralar.some(y=>y.durum==='Açık'&&y.plaka===x.plaka);return `<tr><td><span class="badge bg-dark">${E(x.plaka)}</span></td><td>${E(x.musteri||'-')}</td><td>${E(x.tc||'-')}</td><td>${x.tarih}</td><td>${x.kapanis||'-'}</td><td><span class="badge ${x.durum==='Aktif'?'bg-success':'bg-secondary'}">${x.durum}</span></td><td>${k?'Evet':'<span class="text-danger">Hayır</span>'}</td><td>${x.durum==='Aktif'?`<button class="btn btn-sm btn-warning me-1" onclick="kabisKapat('${x.id}')">Kapat</button>`:''}<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kabisKayitlari','${x.id}','${id}','${ti}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;}));};
+NEW.kabis_islem_raporu=(ws,db)=>{const ev=[];db.kabisKayitlari.forEach(x=>{ev.push({d:x.tarih,t:'KABİS Bildirimi (Giriş)',x});if(x.kapanis)ev.push({d:x.kapanis,t:'KABİS Kapatma (Çıkış)',x});});ev.sort((a,b)=>b.d.localeCompare(a.d));
+ ws.innerHTML=bar()+tbl(['Tarih','İşlem','Plaka','Müşteri'],ev.map(e=>`<tr><td>${e.d}</td><td><span class="badge ${/Giriş/.test(e.t)?'bg-success':'bg-secondary'}">${e.t}</span></td><td><span class="badge bg-dark">${E(e.x.plaka)}</span></td><td>${E(e.x.musteri||'-')}</td></tr>`));};
+NEW.rez_kaynak_raporu=(ws,db)=>{const g={};db.rezervasyonlar.forEach(r=>{const k=r.kaynak||'Belirtilmemiş';g[k]=g[k]||{n:0,a:0,t:0};g[k].n++;if(r.durum==='Açık')g[k].a++;g[k].t+=Number(r.tutar||0);});
+ ws.innerHTML=bar()+tbl(['Kaynak','Toplam Rez.','Açık','Toplam Tutar'],Object.keys(g).map(k=>`<tr><td class="fw-bold">${E(k)}</td><td>${g[k].n}</td><td>${g[k].a}</td><td class="fw-bold text-success">${TL(g[k].t)}</td></tr>`));};
+
+function uyarilar(db){const t=T(),u=[],s30=addDaysStr(30);
+ db.kiralar.filter(k=>k.durum==='Açık'&&k.donusTarih<t).forEach(k=>u.push({c:'danger',x:`${k.plaka} • ${k.musteriAd} dönüşü ${getDelayDays(k.donusTarih)} gün gecikti.`}));
+ db.araclar.forEach(a=>[['Trafik sigortası',a.trafikSigortaBitis],['Kasko',a.kaskoBitis],['Muayene',a.muayeneBitis]].forEach(([n,d])=>{if(d&&d<t)u.push({c:'danger',x:`${a.plaka} ${n} süresi doldu (${d}).`});else if(d&&d<=s30)u.push({c:'warning',x:`${a.plaka} ${n} 30 gün içinde bitiyor (${d}).`});}));
+ db.rezervasyonlar.filter(r=>r.durum==='Açık'&&!r.aracId&&r.alisTarih<=addDaysStr(3)&&r.iadeTarih>=t).forEach(r=>u.push({c:'warning',x:`${r.rezNo} (${r.musteriAd}) ${r.alisTarih} tarihli rezervasyona araç atanmamış.`}));
+ const nf=db.kiralar.filter(k=>!k.faturaKesildi).length;if(nf)u.push({c:'info',x:`${nf} sözleşmenin faturası kesilmemiş.`});
+ db.araclar.filter(a=>a.durum==='Serviste').forEach(a=>u.push({c:'secondary',x:`${a.plaka} sanayide; işi bitince "Sanayiden Çıkar" ile boşa alın.`}));return u;}
+function renderAI(){const db=getDB(),s=stats(db),f=kabisFark(db),u=uyarilar(db);
+ const c=(l,v,k,sub)=>`<div class="col-6 col-md-2"><div class="stat-card border-start border-4 border-${k}"><div class="small fw-bold text-muted">${l}</div><div class="fs-3 fw-bold">${v}</div><div class="small text-muted">${sub||'&nbsp;'}</div></div></div>`;
+ document.getElementById('aiBody').innerHTML=`<div class="row g-2 mb-3">${c('TOPLAM ARAÇ',s.toplam,'dark')}${c('BOŞ',s.bos,'success',s.musait+' tanesi rezervasyonsuz')}${c('KİRADA',s.kirada,'warning')}${c('SANAYİDE',s.sanayi,'secondary')}${c('REZERVASYONDA',s.rez,'info',s.atanmamis?s.atanmamis+' rez. araçsız':'')}${c('KABİS FARKI',f.kiradaYok.length+f.kabisteYok.length,(f.kiradaYok.length+f.kabisteYok.length)?'danger':'success',(f.kiradaYok.length+f.kabisteYok.length)?'düzeltilmeli':'Sorun yok')}</div>
+ <div class="input-group mb-3"><input id="aiQ" class="form-control" placeholder="Asistana sorun: kaç araç boş? kabis farkı? geciken var mı? 38 REN 380 nerede?" onkeydown="if(event.key==='Enter')aiAsk()"><button class="btn btn-primary" onclick="aiAsk()"><i class="fa-solid fa-paper-plane me-1"></i>Sor</button></div><div id="aiAns" class="mb-3"></div>
+ <h6 class="fw-bold">KABİS Karşılaştırması</h6>${kbBoxes(f)}<h6 class="fw-bold mt-4">Uyarılar & Öneriler (${u.length})</h6>${u.length?u.map(x=>`<div class="alert alert-${x.c} py-1 px-2 small mb-1">${E(x.x)}</div>`).join(''):'<div class="alert alert-success py-2 small">Her şey yolunda görünüyor.</div>'}`;}
+window.openAI=()=>{if(!document.getElementById('aiModal'))document.body.insertAdjacentHTML('beforeend',`<div class="modal fade" id="aiModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold"><i class="fa-solid fa-robot me-2"></i>Yapay Zeka Filo Asistanı</h6><button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body bg-light" id="aiBody"></div></div></div></div>`);renderAI();bootstrap.Modal.getOrCreateInstance(document.getElementById('aiModal')).show();};
+window.aiAsk=()=>{const q=document.getElementById('aiQ').value.toLowerCase().trim(),db=getDB(),s=stats(db),f=kabisFark(db),t=T();if(!q)return;const P=l=>l.length?l.map(x=>`<span class="badge bg-dark me-1">${E(x)}</span>`).join(''):'<i>yok</i>';let h='';
+ const qq=q.replace(/\s/g,''),a=db.araclar.find(x=>qq.includes(x.plaka.toLowerCase().replace(/\s/g,'')));
+ if(a){const k=kiraOf(db,a),r=rezList(db,a)[0];h=`<b>${E(a.plaka)}</b> (${E(formatAracFullLabel(a))}): <b>${dn(a.durum)}</b>.${k?` Kiracı ${E(k.musteriAd)}, dönüş ${k.donusTarih}.`:''}${r?` Sonraki rezervasyon ${r.alisTarih}–${r.iadeTarih} (${E(r.musteriAd)}).`:''} KABİS: ${kabisOf(db,a.plaka)?'var':'yok'}. Belgeler: trafik ${a.trafikSigortaBitis||'-'}, kasko ${a.kaskoBitis||'-'}, muayene ${a.muayeneBitis||'-'}.`;}
+ else if(/kabis/.test(q))h=`Kirada olup KABİS'te olmayan: ${P(f.kiradaYok.map(k=>k.plaka))}<br>KABİS'te olup kirada olmayan: ${P(f.kabisteYok.map(x=>x.plaka))}`;
+ else if(/gecik/.test(q)){const g=db.kiralar.filter(k=>k.durum==='Açık'&&k.donusTarih<t);h=g.length?`${g.length} geciken: `+g.map(k=>`${E(k.plaka)} (${getDelayDays(k.donusTarih)} gün)`).join(', '):'Geciken araç yok.';}
+ else if(/sanayi|servis|bakım|bakim/.test(q))h=`Sanayide ${s.sanayi} araç: ${P(db.araclar.filter(x=>x.durum==='Serviste').map(x=>x.plaka))}`;
+ else if(/rezerv/.test(q))h=`Rezervasyonda ${s.rez} araç: ${P(db.araclar.filter(x=>rezList(db,x).length).map(x=>x.plaka))}${s.atanmamis?`<br>Araç atanmamış ${s.atanmamis} rezervasyon var.`:''}`;
+ else if(/kira/.test(q))h=`Kirada ${s.kirada} araç: ${P(db.araclar.filter(x=>x.durum==='Kirada').map(x=>x.plaka))}`;
+ else if(/boş|bos|müsait|musait/.test(q))h=`Boş ${s.bos} araç (${s.musait} tanesi rezervasyonsuz): ${P(db.araclar.filter(x=>x.durum==='Boş').map(x=>x.plaka))}`;
+ else if(/sigorta|kasko|muayene|belge/.test(q)){const u=uyarilar(db).filter(x=>/sigorta|Kasko|Muayene/.test(x.x));h=u.length?u.map(x=>E(x.x)).join('<br>'):'Süresi dolan veya yaklaşan belge yok.';}
+ else h=`Özet: ${s.toplam} araç • ${s.bos} boş • ${s.kirada} kirada • ${s.sanayi} sanayide • ${s.rez} rezervasyonda • KABİS farkı ${f.kiradaYok.length+f.kabisteYok.length}. Şunları sorabilirsiniz: boş araçlar, kirada, sanayi, rezervasyon, kabis, geciken, sigorta/kasko, ya da bir plaka.`;
+ document.getElementById('aiAns').innerHTML=`<div class="alert alert-primary mb-0"><i class="fa-solid fa-robot me-1"></i> ${h}</div>`;};
+
+const F=(n,l,t='text',r=0)=>({n,l,t,r}),S=(n,l,o)=>({n,l,t:'select',o}),P=()=>({n:'plaka',l:'Araç',t:'plaka'}),ODM=['Nakit','Kredi Kartı','Havale/EFT','Cari'],GRP=['Ekonomik','Orta Sınıf','SUV','Lüks','Ticari'];
+const FAM={
+ tanim:[F('kod','Kod'),F('ad','Tanım / Ad','text',1),F('deger','Değer / Oran','number'),F('aciklama','Açıklama'),S('aktif','Durum',['Aktif','Pasif'])],
+ tarife:[S('grup','Araç Grubu',GRP),F('baslangic','Başlangıç','date',1),F('bitis','Bitiş','date',1),F('f1','1-3 Gün (₺/gün)','number',1),F('f2','4-6 Gün','number'),F('f3','7-13 Gün','number'),F('f4','14-29 Gün','number'),F('f5','30+ Gün','number'),S('doviz','Döviz',['TRY','EUR','USD']),F('kaynak','Broker / Kaynak')],
+ sigtar:[F('paket','Paket Adı','text',1),F('gunluk','Günlük Ücret (₺)','number',1),F('muafiyet','Muafiyet (₺)','number'),F('kapsam','Kapsam'),S('aktif','Durum',['Aktif','Pasif'])],
+ kupon:[F('kod','Kupon / Kampanya Kodu','text',1),S('tip','Tip',['Yüzde (%)','Tutar (₺)']),F('deger','İndirim Değeri','number',1),F('baslangic','Başlangıç','date'),F('bitis','Bitiş','date'),F('limit','Kullanım Limiti','number'),S('aktif','Durum',['Aktif','Pasif'])],
+ gider:[P(),S('tur','Gider Türü',['Yakıt','Bakım','Lastik','Sigorta','MTV','Muayene','Kira/Ofis','Fatura','Diğer']),F('tarih','Tarih','date',1),F('tutar','Tutar (₺)','number',1),S('odeme','Ödeme',ODM),F('firma','Firma / Cari'),F('aciklama','Açıklama')],
+ pgider:[F('personel','Personel','text',1),S('tur','Gider Türü',['Maaş','Prim','Avans','SGK','Yol/Yemek','Diğer']),F('tarih','Tarih','date',1),F('tutar','Tutar (₺)','number',1),S('odeme','Ödeme',ODM),F('aciklama','Açıklama')],
+ finans:[S('yon','İşlem',['Giriş / Tahsilat','Çıkış / Ödeme']),F('tarih','Tarih','date',1),F('cari','Cari / Hesap'),F('tutar','Tutar (₺)','number',1),F('belge','Belge / Fatura No'),F('aciklama','Açıklama')],
+ ceza:[P(),F('tarih','Tarih','date',1),F('belge','Ceza / Geçiş No'),F('yer','Yer / Güzergah'),F('tutar','Tutar (₺)','number',1),F('surucu','Sürücü / Müşteri'),S('durum','Durum',['Ödenmedi','Müşteriye Yansıtıldı','Ödendi'])],
+ filo:[F('firma','Firma / Müşteri','text',1),S('grup','Araç Grubu',GRP),F('adet','Adet','number',1),F('sure','Süre (Ay)','number'),F('tutar','Aylık Bedel (₺)','number',1),F('tarih','Tarih','date',1),S('durum','Durum',['Taslak','Onaylandı','Teslim Edildi','İptal']),F('aciklama','Not')],
+ lastik:[P(),S('islem','İşlem',['Depoya Giriş','Araca Tak','Araçtan Sök']),F('marka','Marka / Ebat'),S('mevsim','Mevsim',['4 Mevsim','Yazlık','Kışlık']),F('adet','Adet','number',1),F('tarih','Tarih','date',1),F('tutar','Tutar (₺)','number'),F('aciklama','Not')],
+ satis:[P(),F('alici','Alıcı / Firma','text',1),F('tarih','Tarih','date',1),F('tutar','Satış Bedeli (₺)','number',1),F('km','Satış KM','number'),S('odeme','Ödeme',ODM),F('aciklama','Not')],
+ baf:[P(),F('firma','Firma / Müşteri','text',1),F('tarih','Tarih','date',1),F('tutar','Tutar (₺)','number'),S('durum','Durum',['Açık','Tamamlandı','İptal']),F('aciklama','Not')],
+ sms:[F('tel','Telefon','text',1),F('tarih','Tarih','date'),F('mesaj','Mesaj','text',1),S('durum','Durum',['Hazırlandı','Gönderildi'])],
+ genel:[P(),F('baslik','Başlık / Tanım / Belge No','text',1),F('tarih','Tarih','date'),F('tutar','Tutar (₺)','number'),F('aciklama','Açıklama / Durum')]};
+const GID=['yeni_genel_gider','yeni_arac_gideri','yeni_sigorta_gideri','yeni_mtv_gideri','yeni_muayene_gideri','toplu_gider_girisi','yeni_personel_gideri'];
+const MAP={gider_listeleri:['gider','*gider'],yeni_personel_gideri:['pgider','yeni_personel_gideri'],personel_gider_listesi:['pgider','yeni_personel_gideri'],sigorta_islemleri:['gider','yeni_sigorta_gideri'],
+ yeni_filo_kiralama:['filo','yeni_filo_kiralama'],filo_sozlesmeleri:['filo','yeni_filo_kiralama'],fatura_donemleri:['filo','yeni_filo_kiralama'],yeni_siparis:['filo','yeni_siparis'],arac_siparis_listesi:['filo','yeni_siparis'],arac_siparis_detayi:['filo','yeni_siparis'],
+ yeni_teklif:['filo','yeni_teklif'],teklif_listesi:['filo','yeni_teklif'],teklif_raporu:['filo','yeni_teklif'],maliyet_teklif_listesi:['filo','yeni_teklif'],maliyet_hesaplama:['filo','yeni_teklif'],
+ yeni_baf_islemi:['baf','yeni_baf_islemi'],baf_listesi:['baf','yeni_baf_islemi'],yeni_arac_satis:['satis','yeni_arac_satis'],satis_listesi:['satis','yeni_arac_satis'],
+ yeni_lastik_girisi:['lastik','yeni_lastik_girisi'],arac_lastikleri:['lastik','yeni_lastik_girisi'],lastik_deposu:['lastik','yeni_lastik_girisi'],excel_lastik_aktar:['lastik','yeni_lastik_girisi'],
+ trafik_ceza_listesi:['ceza','ceza'],ceza_gecis_islemleri:['ceza','ceza'],hgs_gecis_listesi:['ceza','hgs_gecis_listesi'],sms_gonder:['sms','sms_gonder'],
+ tanim_xml_tarife:['tarife','tanim_xml_tarife'],tanim_genel_tarife:['tarife','tanim_genel_tarife'],tanim_sigorta_tarife:['sigtar','tanim_sigorta_tarife'],
+ tanim_kupon:['kupon','tanim_kupon'],tanim_detayli_kupon:['kupon','tanim_detayli_kupon'],tanim_fiyat_kampanya:['kupon','tanim_fiyat_kampanya'],tanim_kampanya_listesi:['kupon','tanim_fiyat_kampanya']};
+GID.forEach(i=>{if(!MAP[i])MAP[i]=['gider',i];});['fatura_islemleri','nakit_islemler','bakiye_islemleri','banka_islemleri','kredi_islemleri','toplu_tahsilat'].forEach(i=>MAP[i]=['finans',i]);
+const DED=new Set(['dashboard','arac_calisma_takvimi','yeni_kira','yeni_rezervasyon','yeni_arac','kullanicilar_yetkiler','program_kullanicilari','yetki_gruplari','yeni_sigorta_kasko','sigorta_kasko_yonetimi','arac_satis_hesaplama','tum_sozlesmeler','kiradaki_araclar','kapali_sozlesmeler','donusu_gecikenler','faturasi_kesilmeyenler','bugun_cikanlar','bugun_donecekler','bugun_donenler','musaitlik_fiyat_verme','rezervasyon_listesi','acik_rezervasyonlar','bugunku_rezervasyonlar','talep_listesi','yeni_bireysel_cari','yeni_kurumsal_cari','yeni_servis_carisi','cari_listesi','genel_borc_alacak','yaslandirma_raporu','hesap_extresi','extre_ozeti','musteri_listesi','yeni_servis_bakim','servis_bakim_listesi','periyodik_km_sinirlari','periyodik_servis_raporu','yeni_personel','personel_listesi']);
+function schemaFor(id){if(DED.has(id)||NEW[id])return null;const m=MAP[id]||[/^tanim_/.test(id)?'tanim':'genel',id];return{f:FAM[m[0]],mod:m[1],fam:m[0]};}
+window.uygulaTarife=rid=>{const db=getDB(),r=db.digerIslemler.find(x=>x.id===rid);if(!r||!r.veri)return;const v=r.veri;if(v.doviz!=='TRY'){showToast('Araç fiyatları ₺ olduğu için sadece TRY tarife uygulanır.','danger');return;}
+ let n=0;db.araclar.forEach(a=>{if((a.grup||'').toLowerCase().includes((v.grup||'').toLowerCase())){a.gunlukFiyat=Number(v.f1);if(Number(v.f3))a.haftalikFiyat=Number(v.f3)*7;if(Number(v.f5))a.aylikFiyat=Number(v.f5)*30;n++;}});saveDB(db);showToast(n+' araca tarife uygulandı.');};
+window.saveSchema=function(e,mod,id,ti){e.preventDefault();const fd=new FormData(e.target),v={};fd.forEach((x,k)=>v[k]=x);const db=getDB();
+ db.digerIslemler.push({id:uid(),modul:mod,veri:v,aracPlaka:v.plaka||'',baslik:v.ad||v.baslik||v.firma||v.paket||v.kod||v.personel||v.tur||v.tel||'',tarih:v.tarih||v.baslangic||T(),tutar:Number(v.tutar||v.f1||v.gunluk||0),aciklama:v.aciklama||v.mesaj||''});saveDB(db);showToast('Kaydedildi.');refresh();};
+function renderSchema(ws,db,sc,id,ti){const save=sc.mod==='*gider'?'yeni_genel_gider':sc.mod,all=db.digerIslemler.filter(x=>sc.mod==='*gider'?GID.includes(x.modul):x.modul===sc.mod);
+ const inp=f=>f.t==='select'?`<select name="${f.n}" class="form-select form-select-sm">${f.o.map(o=>`<option>${E(o)}</option>`).join('')}</select>`:f.t==='plaka'?`<select name="${f.n}" class="form-select form-select-sm"><option value="">-- Genel / Seçimsiz --</option>${db.araclar.map(a=>`<option value="${E(a.plaka)}">${E(a.plaka)} - ${E(formatAracFullLabel(a))}</option>`).join('')}</select>`:`<input name="${f.n}" type="${f.t}" ${f.t==='number'?'step="0.01"':''} ${f.t==='date'?`value="${T()}"`:''} class="form-control form-control-sm" ${f.r?'required':''}>`;
+ const money=f=>f.t==='number'&&/^(tutar|f\d|gunluk|muafiyet)$/.test(f.n),val=(r,f,i)=>r.veri?r.veri[f.n]:(f.n==='plaka'?r.aracPlaka:(i===0||f.n==='baslik'||f.n==='ad'?r.baslik:(f.n==='tutar'?r.tutar:(f.n==='aciklama'?r.aciklama:(f.n==='tarih'?r.tarih:'')))));
+ const hasT=sc.f.some(f=>f.n==='tutar'),top=all.reduce((s,r)=>s+Number(r.veri?r.veri.tutar:r.tutar||0),0),tar=sc.fam==='tarife';
+ ws.innerHTML=`${bar()}<div class="card-panel mb-3"><h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="fa-solid fa-folder-plus me-2"></i>${E(ti)} — Yeni Kayıt</h6><form onsubmit="saveSchema(event,'${save}','${id}','${ti}')"><div class="row g-2">${sc.f.map(f=>`<div class="col-md-3"><label class="small fw-bold">${f.l}${f.r?' *':''}</label>${inp(f)}</div>`).join('')}</div><div class="mt-3"><button class="btn btn-sm btn-primary fw-bold"><i class="fa-solid fa-plus me-1"></i> Kaydı Ekle</button></div></form></div>
+ <div class="card-panel"><div class="d-flex justify-content-between mb-2"><h6 class="fw-bold mb-0">${E(ti)} Kayıtları (${all.length})</h6>${hasT?`<span class="badge bg-success fs-6">Toplam: ${TL(top)}</span>`:''}</div><div class="table-responsive"><table class="table table-hover border"><thead><tr>${sc.f.map(f=>`<th>${f.l}</th>`).join('')}<th>İşlem</th></tr></thead><tbody>${all.length?all.map(r=>`<tr>${sc.f.map((f,i)=>{const x=val(r,f,i);return `<td>${f.t==='plaka'&&x?`<span class="badge bg-dark">${E(x)}</span>`:money(f)&&x!==''&&x!=null?TL(x):E(x??'-')||'-'}</td>`;}).join('')}<td>${tar&&r.veri?`<button class="btn btn-sm btn-success me-1" onclick="uygulaTarife('${r.id}')">Araçlara Uygula</button>`:''}<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('digerIslemler','${r.id}','${id}','${ti}')"><i class="fa-solid fa-trash"></i></button></td></tr>`).join(''):`<tr><td colspan="${sc.f.length+1}" class="text-center text-muted py-4">Bu modülde henüz kayıt yok.</td></tr>`}</tbody></table></div></div>`;}
+
+window.aracDuzenle=id=>{const a=getDB().araclar.find(x=>x.id===id);if(!a)return;
+ const fld=(n,l,t='text',c=3,x='')=>`<div class="col-md-${c}"><label class="form-label small fw-bold">${l}</label><input type="${t}" name="${n}" value="${E(a[n]??'')}" class="form-control form-control-sm" ${x}></div>`;
+ const sel=(n,l,o,c=3)=>{const cur=String(a[n]??'');return `<div class="col-md-${c}"><label class="form-label small fw-bold">${l}</label><select name="${n}" class="form-select form-select-sm">${[...new Set([...(n==='mtvDurum'?['']:[]),...o,cur])].map(v=>`<option value="${E(v)}"${v===cur?' selected':''}>${E(v)||'—'}</option>`).join('')}</select></div>`;};
+ if(!document.getElementById('aracEditModal'))document.body.insertAdjacentHTML('beforeend','<div class="modal fade" id="aracEditModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold"><i class="fa-solid fa-pen me-2"></i>Araç Düzenle</h6><button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body" id="aracEditBody"></div></div></div></div>');
+ document.getElementById('aracEditBody').innerHTML=`<form onsubmit="aracDuzenleKaydet(event,'${E(a.id)}')"><div class="row g-2">${fld('plaka','Plaka','text',3,'readonly')}${fld('marka','Marka *','text',3,'required')}${fld('model','Model / Paket *','text',3,'required')}${fld('yil','Model Yılı')}${fld('sipp','SIPP / Teknik Grup','text',6)}${sel('yakit','Yakıt',['Dizel','Benzin','LPG','Hibrit','Elektrik'])}${sel('vites','Vites',['Otomatik','Manuel'])}${fld('renk','Renk')}${fld('sasiNo','Şasi No','text',4)}${fld('motorNo','Motor No','text',4)}${fld('km','Güncel KM','number',4)}${fld('gunlukFiyat','Günlük Fiyat (₺)','number')}${fld('haftalikFiyat','Haftalık Fiyat (₺)','number')}${fld('aylikFiyat','Aylık Fiyat (₺)','number')}${fld('sube','Şube / Lokasyon')}${fld('trafikSigortaBitis','Trafik Sigortası Bitiş','date')}${fld('kaskoBitis','Kasko Bitiş','date')}${fld('muayeneBitis','Muayene Bitiş','date')}${sel('mtvDurum','MTV Durumu',['Ödendi','1. Taksit Ödendi','Borçlu'])}</div><div class="mt-3 text-end"><button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Vazgeç</button><button class="btn btn-primary fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i>Kaydet</button></div></form>`;
+ bootstrap.Modal.getOrCreateInstance(document.getElementById('aracEditModal')).show();};
+window.aracDuzenleKaydet=(e,id)=>{e.preventDefault();const db=getDB(),a=db.araclar.find(x=>x.id===id);if(!a)return;const fd=new FormData(e.target);
+ ['marka','model','yil','sipp','yakit','vites','renk','sasiNo','motorNo','sube','trafikSigortaBitis','kaskoBitis','muayeneBitis','mtvDurum'].forEach(k=>a[k]=String(fd.get(k)??'').trim());
+ ['km','gunlukFiyat','haftalikFiyat','aylikFiyat'].forEach(k=>a[k]=Number(fd.get(k)||0));
+ if(a.sipp)a.grup=a.sipp;saveDB(db);bootstrap.Modal.getInstance(document.getElementById('aracEditModal')).hide();showToast(a.plaka+' güncellendi.');refresh();};
+
+const _lp=window.loadPage;
+window.loadPage=function(id,title,cat='Ana Sayfa',el=null){
+ if(!currentUser)return;window.__cur=[id,title,cat];const sc=schemaFor(id);
+ if(NEW[id]||sc){document.getElementById('page-title').innerText=title;document.getElementById('page-breadcrumb').innerText=`${cat} / ${title}`;toggleMobileSidebar(false);
+  if(el){document.querySelectorAll('.submenu-item').forEach(i=>i.classList.remove('active'));el.classList.add('active');}
+  const ws=document.getElementById('app-workspace'),db=getDB();NEW[id]?NEW[id](ws,db,T(),title,id):renderSchema(ws,db,sc,id,title);return;}
+ _lp(id,title,cat,el);
+ const ws=document.getElementById('app-workspace');
+ if(id==='yeni_servis_bakim'){const r=ws.querySelector('form .row');if(r)r.insertAdjacentHTML('beforeend','<div class="col-12"><div class="form-check"><input type="checkbox" class="form-check-input" name="sanayiyeAl" id="snyAl"><label class="form-check-label small fw-bold" for="snyAl">Araç sanayide kalıyor (durumunu "Sanayide" yap)</label></div></div>');}
+};
+if(currentUser)loadPage('dashboard','Ana Sayfa / Kontrol Paneli');
+})();
+</script>
+</body>
+</html>
+```[cite: 1]
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Website</title>
+</head>
+<body>
+    <h1>Hello World!</h1>
+    <p>Start coding your amazing website here!</p>
+</body>
+</html>
