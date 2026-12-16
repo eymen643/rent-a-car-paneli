@@ -619,7 +619,7 @@ function getDB() {
         return JSON.parse(JSON.stringify(fresh));
     }
     const d = JSON.parse(raw);
-    if (!Array.isArray(d.araclar) || d.araclar.length < 81 || d.aracSeedV !== ARAC_SEED_V) {
+    if (!Array.isArray(d.araclar) || (d.araclar.length === 0 && !d.aracSeedV)) {
         d.araclar = buildAraclar();
         d.aracSeedV = ARAC_SEED_V;
         saveDB(d);
@@ -815,7 +815,7 @@ const menuTree = [
             { id: "arac_lastikleri", label: "Araç Lastikleri (Sök / Tak)" },
             { id: "lastik_deposu", label: "Lastik Deposu" },
             { id: "yeni_lastik_girisi", label: "Yeni Lastik Girişi" },
-            { id: "excel_lastik_aktar", label: "Excel'den Lastik Aktar" }
+            { id: "excel_lastik_aktar", label: "Excel’den Lastik Aktar" }
         ]
     },
     {
@@ -1332,42 +1332,13 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
                 </div>
 
                 <div class="tab-pane fade" id="${formPrefix}-tab-ekhizmet">
+                    <!--EKH-->
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label small fw-bold">Güvence / Kasko Paketi</label>
-                            <select name="sigortaPaketi" id="${formPrefix}_sigortaPaket" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
-                                <option value="0">Standart Zorunlu Sigorta (0 ₺/gün)</option>
-                                <option value="250">Mini Hasar Güvencesi (+250 ₺/gün)</option>
-                                <option value="450">Süper Full Kasko (+450 ₺/gün)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-bold">Bebek Koltuğu (150 ₺/gün)</label>
-                            <select name="bebekKoltugu" id="${formPrefix}_bebekKoltuk" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
-                                <option value="0">İstenmiyor (0)</option>
-                                <option value="1">1 Adet (+150 ₺/gün)</option>
-                                <option value="2">2 Adet (+300 ₺/gün)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-bold">Kış Lastiği Paketi (100 ₺/gün)</label>
-                            <select name="kisLastik" id="${formPrefix}_kisLastik" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
-                                <option value="0">Standart</option>
-                                <option value="100">Ekstra Kış Paketi (+100 ₺/gün)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-bold">Wi-Fi Cihazı (120 ₺/gün)</label>
-                            <select name="wifiCihaz" id="${formPrefix}_wifi" class="form-select" onchange="calcDetailedTotal('${formPrefix}')">
-                                <option value="0">Yok</option>
-                                <option value="120">Araç İçi Wi-Fi (+120 ₺/gün)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
                             <label class="form-label small fw-bold">Diğer Ekstra Hizmet (₺ Sabit)</label>
-                            <input type="number" name="ekHizmetTutar" id="${formPrefix}_ekHizmet" class="form-control" value="0" oninput="calcDetailedTotal('${formPrefix}')">
+                            <input type="number" name="ekHizmetTutar" id="${formPrefix}_ekHizmet" class="form-control" value="0" min="0" oninput="calcDetailedTotal('${formPrefix}')">
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-8">
                             <label class="form-label small fw-bold">Ek Hizmet Açıklaması</label>
                             <input type="text" name="ekHizmetNot" class="form-control">
                         </div>
@@ -2740,7 +2711,7 @@ window.aracSanayi=(id,on)=>{const db=getDB(),a=db.araclar.find(x=>x.id===id);if(
 window.aracFiltre=v=>{const s=document.getElementById('aracDurumFilter');if(s){s.value=v;filterAracTable();}};
 
 const _sk=window.saveKira;window.saveKira=function(e){const fd=new FormData(e.target);
- if(fd.get('donusTarih')<fd.get('cikisTarih')){showToast('Dönüş tarihi çıkıştan önce olamaz.','danger');return;}
+ if(fd.get('donusTarih')<fd.get('cikisTarih')){showToast('Dönüş tarihi çıkıştan önce olamaz.','danger');e.preventDefault();return;}
  const on=fd.get('kabisBildirildi')==='on',n=getDB().kiralar.length;_sk(e);const db=getDB();
  if(db.kiralar.length>n&&on){const k=db.kiralar[db.kiralar.length-1];if(!kabisOf(db,k.plaka)){db.kabisKayitlari.push({id:uid(),plaka:k.plaka,kiraId:k.id,musteri:k.musteriAd,tc:k.tcNo||'',tarih:k.cikisTarih,durum:'Aktif'});saveDB(db);}}};
 const _cc=window.confirmCloseKira;window.confirmCloseKira=function(e){const id=document.getElementById('closeKiraId').value,ck=document.getElementById('closeKabis')?.checked;_cc(e);
@@ -2749,9 +2720,9 @@ const _di=window.deleteItem;window.deleteItem=function(tb,id,pg,ti){let acik=nul
  if(tb==='araclar'){const db=getDB(),a=db.araclar.find(x=>x.id===id);if(a&&a.durum==='Kirada'){showToast('Kiradaki araç silinemez. Önce sözleşmeyi kapatın.','danger');return;}}
  _di(tb,id,pg,ti);if(acik){const db=getDB();if(!db.kiralar.some(k=>k.id===id)){const a=db.araclar.find(x=>x.id===acik.aracId);if(a&&a.durum==='Kirada')a.durum='Boş';db.kabisKayitlari.forEach(x=>{if(x.durum==='Aktif'&&x.kiraId===id){x.durum='Kapalı';x.kapanis=T();}});saveDB(db);loadPage(pg,ti);}}};
 const _sr=window.saveRezervasyon;window.saveRezervasyon=function(e){const fd=new FormData(e.target),id=fd.get('aracId'),s=fd.get('cikisTarih'),b=fd.get('donusTarih');
- if(s>b){showToast('İade tarihi alıştan önce olamaz.','danger');return;}
+ if(s>b){showToast('İade tarihi alıştan önce olamaz.','danger');e.preventDefault();return;}
  if(id){const db=getDB(),c=db.rezervasyonlar.find(r=>r.aracId===id&&r.durum==='Açık'&&r.alisTarih<=b&&r.iadeTarih>=s)||db.kiralar.find(k=>k.aracId===id&&k.durum==='Açık'&&k.cikisTarih<=b&&k.donusTarih>=s);
-  if(c){showToast('Bu araç seçilen tarihlerde zaten dolu (kira/rezervasyon çakışması).','danger');return;}}_sr(e);};
+  if(c){showToast('Bu araç seçilen tarihlerde zaten dolu (kira/rezervasyon çakışması).','danger');e.preventDefault();return;}}_sr(e);};
 const _sg=window.saveGeneric;window.saveGeneric=function(e,tb,rp,rt){const fd=new FormData(e.target),sn=tb==='servisler'&&fd.get('sanayiyeAl')==='on',pl=fd.get('plaka');_sg(e,tb,rp,rt);
  if(sn){const db=getDB(),a=db.araclar.find(x=>x.plaka===pl);if(a&&a.durum==='Boş'){a.durum='Serviste';saveDB(db);showToast(pl+' sanayiye alındı.','warning');}else if(a&&a.durum==='Kirada')showToast('Araç kirada, durum değiştirilmedi.','danger');}};
 
@@ -2952,7 +2923,7 @@ window.ekRender=function(id){
  <div class="card-panel"><div class="table-responsive"><table class="table table-hover border"><thead><tr>${m.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.length?L.slice().reverse().map(r=>`<tr>${m.f.map(f=>`<td>${f[2]==='num'?TL(r[f[0]]):E(r[f[0]])}</td>`).join('')}<td><button class="btn btn-sm btn-outline-danger" onclick="ekSil('${id}','${r.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`).join(''):`<tr><td colspan="${m.f.length+1}" class="text-center text-muted py-4">Kayıt bulunmuyor.</td></tr>`}</tbody></table></div></div>`;
 };
 window.ekKaydet=function(e,id){e.preventDefault();const m=M[id],fd=new FormData(e.target),r={id:uid()};
- m.f.forEach(f=>r[f[0]]=String(fd.get(f[0])||'').trim());const db=getDB();(db[m.k]=db[m.k]||[]).push(r);saveDB(db);showToast('Kaydedildi.');ekRender(id);};
+ m.f.forEach(f=>r[f[0]]=String(fd.get(f[0])||'').trim());if(id==='ek_ek'){const u=Number(r.ucret);if(r.ucret===''||isNaN(u)||u<0){showToast('Geçerli bir ücret girin (ücretsizse 0).','danger');return;}r.ucret=String(u);}const db=getDB();(db[m.k]=db[m.k]||[]).push(r);saveDB(db);showToast('Kaydedildi.');ekRender(id);};
 window.ekSil=function(id,rid){if(!confirm('Kayıt silinsin mi?'))return;const m=M[id],db=getDB();db[m.k]=(db[m.k]||[]).filter(x=>x.id!==rid);saveDB(db);ekRender(id);};
 const _lp2=window.loadPage;
 window.loadPage=function(id,title,cat='Ana Sayfa',el=null){
@@ -2976,10 +2947,10 @@ window.sifreDegistir=function(){
 };
 // ---- Ek hizmetler formlara bağlanır; doğrulamalar + kara liste (kira ve rezervasyon) ----
 const tcOk=t=>{const d=t.split('').map(Number);if(d[0]===0)return false;const o=d[0]+d[2]+d[4]+d[6]+d[8],e=d[1]+d[3]+d[5]+d[7];return (((o*7-e)%10)+10)%10===d[9]&&d.slice(0,10).reduce((x,y)=>x+y,0)%10===d[10];};
-const exHtml=(db,pf,pre)=>{const L=db.ekHizmetler||[];if(!L.length)return '';const sel=(pre&&pre.ekHizmetler)||[];
+const exHtml=(db,pf,pre)=>{const L=db.ekHizmetler||[];if(!L.length)return `<div class="alert alert-info small">Henüz ek hizmet tanımlı değil. <a href="#" onclick="loadPage('ek_ek','Ek Hizmetler','Ek Modüller');return false;">Ek Modüller → Ek Hizmetler</a> bölümünden ekleyin; burada otomatik listelenir.</div>`;const sel=(pre&&pre.ekHizmetler)||[];
  return `<div class="border rounded p-3 mb-3 bg-light"><div class="fw-bold small mb-2"><i class="fa-solid fa-circle-plus text-primary me-1"></i>Ek Hizmetler (Ek Modüller'den gelir)</div><div class="row g-2">${L.map(x=>{const s=sel.find(y=>y.id===x.id);return `<div class="col-md-4"><div class="input-group input-group-sm"><div class="input-group-text"><input type="checkbox" name="ekh_${x.id}" ${s?'checked':''} onchange="calcDetailedTotal('${pf}')"></div><span class="form-control" style="height:auto">${E(x.ad)} <small class="text-muted">(${TL(x.ucret)}${x.tip==='Tek Seferlik'?' sabit':'/gün'})</small></span><input type="number" min="1" name="ekhq_${x.id}" value="${s?s.adet:1}" class="form-control" style="max-width:64px" oninput="calcDetailedTotal('${pf}')"></div></div>`;}).join('')}</div></div>`;};
 const _bf=window.buildDetailedRentalOrRezForm;
-window.buildDetailedRentalOrRezForm=function(mode,db,today,pre){const h=_bf.apply(this,arguments),x=exHtml(db,mode==='kira'?'kira':'rez',pre),i=h.lastIndexOf('<hr class="my-4">');return x&&i>-1?h.slice(0,i)+x+h.slice(i):h;};
+window.buildDetailedRentalOrRezForm=function(mode,db,today,pre){const h=_bf.apply(this,arguments);return h.replace('<!--EKH-->',()=>exHtml(db,mode==='kira'?'kira':'rez',pre));};
 window.ekFromForm=function(form){const fd=new FormData(form),L=getDB().ekHizmetler||[],days=Math.max(1,Number(fd.get('gunSayisi')||1));
  return L.filter(x=>fd.get('ekh_'+x.id)).map(x=>{const adet=Math.max(1,Number(fd.get('ekhq_'+x.id)||1)),u=Number(x.ucret||0);return{id:x.id,ad:x.ad,ucret:u,tip:x.tip||'Günlük',adet,gun:days,tutar:u*adet*(x.tip==='Tek Seferlik'?1:days)};});};
 const _cd=window.calcDetailedTotal;
@@ -3005,9 +2976,9 @@ function ekKontrol(fd,db,mode,convId){
   if(mode==='kira'&&ar.durum!=='Boş')return bad('Seçilen araç şu an boşta değil.');
   const ov=(s,e)=>s<b&&a<e;
   const rr=db.rezervasyonlar.find(r=>r.aracId===id&&r.durum==='Açık'&&r.id!==convId&&ov(r.alisTarih,r.iadeTarih));
-  if(rr&&!ok(ar.plaka+' bu tarihlerde '+rr.rezNo+' ('+rr.musteriAd+') rezervasyonunda. Yine de devam edilsin mi?'))return false;
+  if(rr){const m=ar.plaka+' bu tarihlerde '+rr.rezNo+' ('+rr.musteriAd+') rezervasyonunda.';if(mode==='rez')return bad(m+' Çakışma var.');if(!ok(m+' Yine de devam edilsin mi?'))return false;}
   const rk=mode==='rez'&&db.kiralar.find(k=>k.aracId===id&&k.durum==='Açık'&&ov(k.cikisTarih,k.donusTarih));
-  if(rk&&!ok(ar.plaka+' bu tarihlerde kirada ('+rk.musteriAd+'). Yine de devam edilsin mi?'))return false;
+  if(rk)return bad(ar.plaka+' bu tarihlerde kirada ('+rk.musteriAd+'). Çakışma var.');
  }
  return true;
 }
