@@ -392,11 +392,11 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Gerçekleşen Dönüş Tarihi *</label>
-                            <input type="date" id="closeDonusTarih" class="form-control" required>
+                            <input type="date" id="closeDonusTarih" class="form-control" onchange="calcCloseExtra()" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Dönüş KM *</label>
-                            <input type="number" id="closeDonusKm" class="form-control" required>
+                            <input type="number" id="closeDonusKm" class="form-control" oninput="calcCloseExtra()" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Dönüş Yakıt Durumu</label>
@@ -406,12 +406,11 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Ekstra Ücret / Hasar / HGS (₺)</label>
-                            <input type="number" id="closeEkstraUcret" class="form-control" value="0">
+                            <input type="number" id="closeEkstraUcret" class="form-control" value="0"><div class="small text-muted mt-1" id="closeEkstraNot"></div>
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-bold">Teslim Alma Notu</label>
                             <input type="text" id="closeNot" class="form-control" placeholder="Teslim notu...">
-                            <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="closeKabis" checked><label class="form-check-label small fw-bold" for="closeKabis">KABİS çıkış bildirimini de kapat</label></div>
                             <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="closeFatura"><label class="form-check-label small fw-bold text-success" for="closeFatura">E-Fatura / E-Arşiv kesildi olarak işaretle</label></div>
                         </div>
                     </div>
@@ -733,9 +732,6 @@ const menuTree = [
             { id: "bugun_cikanlar", label: "Bugün Çıkanlar" },
             { id: "bugun_donecekler", label: "Bugün Dönecekler" },
             { id: "bugun_donenler", label: "Bugün Dönenler" },
-            { id: "kabis_raporu", label: "Kabis Raporu" },
-            { id: "kabis_islem_raporu", label: "Kabis İşlem Raporu" },
-            { id: "kabis_kontrol", label: "Kabis Kontrol" },
             { id: "yeni_kira", label: "Yeni Kira" }
         ]
     },
@@ -1175,10 +1171,6 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
                         </div>
                         <div class="col-md-12 d-flex flex-wrap gap-4 pt-1">
                             <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="${formPrefix}_hizli_kabisCheck" checked onchange="document.getElementById('${formPrefix}_kabisCheck').checked=this.checked">
-                                <label class="form-check-label small fw-bold text-primary" for="${formPrefix}_hizli_kabisCheck"><i class="fa-solid fa-shield-halved me-1"></i>KABİS Bildirimi Yapıldı</label>
-                            </div>
-                            <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="${formPrefix}_hizli_faturaCheck" onchange="document.getElementById('${formPrefix}_faturaCheck').checked=this.checked">
                                 <label class="form-check-label small fw-bold text-success" for="${formPrefix}_hizli_faturaCheck"><i class="fa-solid fa-file-invoice me-1"></i>E-Fatura / E-Arşiv Kesildi</label>
                             </div>
@@ -1365,12 +1357,6 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
                         </div>
                         <div class="col-md-4">
                             <div class="form-check mt-2">
-                                <input class="form-check-input" type="checkbox" name="kabisBildirildi" id="${formPrefix}_kabisCheck" checked onchange="document.getElementById('${formPrefix}_hizli_kabisCheck').checked=this.checked">
-                                <label class="form-check-label small fw-bold" for="${formPrefix}_kabisCheck">KABİS Bildirimi Yapıldı</label>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-check mt-2">
                                 <input class="form-check-input" type="checkbox" name="faturaKesildi" id="${formPrefix}_faturaCheck" onchange="document.getElementById('${formPrefix}_hizli_faturaCheck').checked=this.checked">
                                 <label class="form-check-label small fw-bold" for="${formPrefix}_faturaCheck">E-Fatura / E-Arşiv Kesildi</label>
                             </div>
@@ -1460,7 +1446,7 @@ function calcDetailedTotal(prefix) {
     const d1 = new Date(d1Str);
     const d2 = new Date(d2Str);
     let days = Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24));
-    if (days < 1) days = 1;
+    if (!(days >= 1)) days = 1;
 
     const gunInp = document.getElementById(`${prefix}_gunSayisi`);
     if (gunInp) gunInp.value = days;
@@ -1541,7 +1527,6 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         const kiradakiAracList = db.kiralar.filter(k => k.durum === 'Açık');
         const gecikenList = kiradakiAracList.filter(k => isKiraOverdue(k));
         const acikRez = db.rezervasyonlar.filter(r => r.durum === 'Açık');
-        const kabisFarkCount = kiradakiAracList.filter(k => !k.kabisBildirildi).length;
 
         let minDate = today, maxDate = today, rangeLabel = "Bugün";
         if (cikanDonenRange === '3gun') {
@@ -1559,46 +1544,39 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
 
         ws.innerHTML = `
         <div class="row g-2 mb-4">
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md">
                 <div class="stat-card clickable border-start border-4 border-success" onclick="loadPage('bos_araclar', 'Boş Araçlar', 'Araçlar')">
                     <div class="text-muted small fw-bold">BOŞ ARAÇLAR</div>
                     <div class="fs-3 fw-bold mt-1 text-success">${bosArac}</div>
                     <div class="small text-muted mt-1">Boş araç listesi →</div>
                 </div>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md">
                 <div class="stat-card clickable border-start border-4 border-warning" onclick="document.getElementById('dash-kiradakiler-box').scrollIntoView({behavior:'smooth'})">
                     <div class="text-muted small fw-bold">KİRADAKİ ARAÇLAR</div>
                     <div class="fs-3 fw-bold mt-1 text-warning">${kiradakiAracList.length}</div>
                     <div class="small text-primary mt-1 fw-semibold">Boşa al ↓</div>
                 </div>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md">
                 <div class="stat-card clickable border-start border-4 border-secondary" onclick="loadPage('tum_araclar', 'Tüm Araçlar', 'Araçlar')">
                     <div class="text-muted small fw-bold">SANAYİDE</div>
                     <div class="fs-3 fw-bold mt-1 text-secondary">${sanayiArac}</div>
                     <div class="small text-muted mt-1">Servisteki araçlar →</div>
                 </div>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md">
                 <div class="stat-card clickable border-start border-4 border-danger" onclick="loadPage('donusu_gecikenler', 'Dönüşü Gecikenler', 'Kira')">
                     <div class="text-muted small fw-bold">DÖNÜŞÜ GECİKENLER</div>
                     <div class="fs-3 fw-bold mt-1 text-danger">${gecikenList.length}</div>
                     <div class="small text-danger mt-1">${gecikenList.length > 0 ? 'Teslim gecikti!' : 'Geciken yok'}</div>
                 </div>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md">
                 <div class="stat-card clickable border-start border-4 border-info" onclick="loadPage('acik_rezervasyonlar', 'Açık Rezervasyonlar', 'Rezervasyon')">
                     <div class="text-muted small fw-bold">REZERVASYONLAR</div>
                     <div class="fs-3 fw-bold mt-1 text-info">${acikRez.length}</div>
                     <div class="small text-muted mt-1">Açık rezervasyon →</div>
-                </div>
-            </div>
-            <div class="col-6 col-md-2">
-                <div class="stat-card clickable border-start border-4 border-${kabisFarkCount > 0 ? 'danger' : 'success'}" onclick="loadPage('kabis_kontrol', 'Kabis Kontrol', 'Kira')">
-                    <div class="text-muted small fw-bold">KABİS FARKI</div>
-                    <div class="fs-3 fw-bold mt-1 text-${kabisFarkCount > 0 ? 'danger' : 'success'}">${kabisFarkCount}</div>
-                    <div class="small text-muted mt-1">Kabis kontrol →</div>
                 </div>
             </div>
         </div>
@@ -1748,6 +1726,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         ws.innerHTML = buildDetailedRentalOrRezForm('kira', db, today, pre);
         if (pre && pre.aracId) onSelectAracDetail('kira');
         calcDetailedTotal('kira');
+        if (pre && pre.tutar) document.getElementById('kira_toplamTutar').value = pre.tutar;
         return;
     }
 
@@ -1852,7 +1831,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                                 <td><span class="badge ${u.kademe === 'Master' ? 'bg-danger' : 'bg-info text-dark'}">${u.kademe}</span></td>
                                 <td>${u.sube || 'Merkez'}</td>
                                 <td>
-                                    ${master && u.kullaniciAdi !== 'master' ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kullanicilar', '${u.id}', 'kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler')"><i class="fa-solid fa-trash"></i></button>` : '<span class="text-muted small">-</span>'}
+                                    ${master && u.kullaniciAdi !== 'master' && u.id !== currentUser.id ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kullanicilar', '${u.id}', 'kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler')"><i class="fa-solid fa-trash"></i></button>` : '<span class="text-muted small">-</span>'}
                                 </td>
                             </tr>`;
                         }).join('')}
@@ -1936,7 +1915,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         return;
     }
 
-    if (['tum_sozlesmeler', 'kiradaki_araclar', 'kapali_sozlesmeler', 'donusu_gecikenler', 'faturasi_kesilmeyenler', 'bugun_cikanlar', 'bugun_donecekler', 'bugun_donenler', 'kabis_raporu', 'kabis_islem_raporu', 'kabis_kontrol'].includes(pageId)) {
+    if (['tum_sozlesmeler', 'kiradaki_araclar', 'kapali_sozlesmeler', 'donusu_gecikenler', 'faturasi_kesilmeyenler', 'bugun_cikanlar', 'bugun_donecekler', 'bugun_donenler'].includes(pageId)) {
         let list = db.kiralar;
         if (pageId === 'kiradaki_araclar') list = list.filter(k => k.durum === 'Açık');
         if (pageId === 'kapali_sozlesmeler') list = list.filter(k => k.durum && k.durum.toLowerCase().includes('kapal'));
@@ -1945,7 +1924,6 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         if (pageId === 'bugun_cikanlar') list = list.filter(k => k.cikisTarih === today);
         if (pageId === 'bugun_donecekler') list = list.filter(k => k.durum === 'Açık' && k.donusTarih === today);
         if (pageId === 'bugun_donenler') list = list.filter(k => k.durum && k.durum.toLowerCase().includes('kapal') && k.gercekDonusTarih === today);
-        if (pageId === 'kabis_kontrol') list = list.filter(k => !k.kabisBildirildi);
 
         ws.innerHTML = `
         ${renderBackHomeBar(`
@@ -1989,7 +1967,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
     if (['rezervasyon_listesi', 'acik_rezervasyonlar', 'bugunku_rezervasyonlar', 'rez_kaynak_raporu', 'talep_listesi'].includes(pageId)) {
         let list = db.rezervasyonlar;
         if (pageId === 'acik_rezervasyonlar') list = list.filter(r => r.durum === 'Açık');
-        if (pageId === 'bugunku_rezervasyonlar') list = list.filter(r => r.alisTarih === today);
+        if (pageId === 'bugunku_rezervasyonlar') list = list.filter(r => r.alisTarih === today && r.durum === 'Açık');
         ws.innerHTML = `
         ${renderBackHomeBar(`
             <button class="btn btn-sm btn-success" onclick="loadPage('yeni_rezervasyon', 'Yeni Rezervasyon', 'Rezervasyon')"><i class="fa-solid fa-plus me-1"></i> Yeni Rezervasyon</button>
@@ -2031,7 +2009,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
             <button class="btn btn-sm btn-outline-primary" onclick="loadPage('yeni_kurumsal_cari', 'Yeni Kurumsal Cari', 'Cariler')">+ Kurumsal</button>
         `)}
         <div class="card-panel">
-            <div class="mb-3"><span class="badge bg-secondary">Toplam Cari: ${db.cariler.length}</span></div>
+            <div class="mb-3"><span class="badge bg-secondary">Toplam Cari: ${db.cariler.length}</span> <span class="badge bg-dark">Toplam Bakiye: ${db.cariler.reduce((t, c) => t + Number(c.bakiye || 0), 0).toLocaleString('tr-TR')} ₺</span></div>
             <div class="table-responsive">
                 <table class="table table-hover border">
                     <thead><tr><th>Tip</th><th>Ad Soyad / Ünvan</th><th>TC / Vergi No</th><th>Telefon</th><th>Bakiye</th><th>İşlem</th></tr></thead>
@@ -2204,7 +2182,7 @@ function renderKiraTable(list, showActions = false, pageId = '', title = '') {
                                 : (k.durum === 'Açık' ? `<span class="badge bg-warning text-dark">Kirada</span>` : `<span class="badge bg-secondary">Kapalı</span>`)}
                         </td>
                         ${showActions ? `<td>
-                            ${k.durum === 'Açık' ? `<button class="btn btn-sm btn-success fw-bold me-1" onclick="openCloseKiraModal('${k.id}')"><i class="fa-solid fa-key me-1"></i>Boşa Al</button>` : ''}
+                            ${k.durum === 'Açık' ? `<button class="btn btn-sm btn-success fw-bold me-1" onclick="openCloseKiraModal('${k.id}')"><i class="fa-solid fa-key me-1"></i>Boşa Al</button><button class="btn btn-sm btn-outline-primary me-1" title="Süreyi Uzat" onclick="sureUzat('${k.id}')"><i class="fa-solid fa-calendar-plus"></i></button>` : ''}
                             <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kiralar', '${k.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
                         </td>` : ''}
                     </tr>`;
@@ -2231,9 +2209,9 @@ function renderRezTable(list, showActions = false, pageId = '', title = '') {
                         <td><div class="fw-semibold text-primary">${r.aracLabel || r.aracGrup}</div>${r.plaka ? `<span class="badge bg-dark">${r.plaka}</span>` : ''}</td>
                         <td class="small">${r.alisTarih} / ${r.iadeTarih}</td>
                         <td class="fw-bold text-success">${Number(r.tutar).toLocaleString('tr-TR')} ₺</td>
-                        <td><span class="badge ${r.durum === 'Açık' ? 'bg-info text-dark' : 'bg-success'}">${r.durum}</span></td>
+                        <td><span class="badge ${r.durum === 'Açık' ? 'bg-info text-dark' : (r.durum === 'İptal' ? 'bg-danger' : 'bg-success')}">${r.durum}</span></td>
                         ${showActions ? `<td>
-                            ${r.durum === 'Açık' ? `<button class="btn btn-sm btn-primary me-1" onclick="convertRezToKira('${r.id}')">Kiraya Çevir</button>` : ''}
+                            ${r.durum === 'Açık' ? `<button class="btn btn-sm btn-primary me-1" onclick="convertRezToKira('${r.id}')">Kiraya Çevir</button><button class="btn btn-sm btn-outline-warning me-1" onclick="iptalRez('${r.id}', '${pageId}', '${title}')">İptal</button>` : ''}
                             <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('rezervasyonlar', '${r.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
                         </td>` : ''}
                     </tr>`;
@@ -2284,11 +2262,60 @@ function collectDriversFromForm(fd) {
     return drivers;
 }
 
+function extraFields(fd) {
+    const o = {};
+    ['musteriTip','email','uyruk','faturaUnvan','vergiDairesi','acilTel','adres','teslimSube','ucusNo','teslimPersonel','aracHasarNot','doviz','kdvDurum','ekHizmetNot','kuponKodu','hgsNo','donusSube','donusPersonel','beklenenYakit','kaynak','odemeTipi'].forEach(n => { if (fd.has(n)) o[n] = fd.get(n); });
+    ['kmAsimUcret','indirimTutar','dropUcret','ekHizmetTutar','kmLimit'].forEach(n => { if (fd.has(n)) o[n] = Number(fd.get(n) || 0); });
+    return o;
+}
+
+function calcCloseExtra() {
+    const k = getDB().kiralar.find(x => x.id === document.getElementById('closeKiraId').value);
+    if (!k) return;
+    const dd = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+    const dTar = document.getElementById('closeDonusTarih').value || getTodayStr();
+    const km = Number(document.getElementById('closeDonusKm').value || 0);
+    const gun = Math.max(1, dd(k.cikisTarih, k.donusTarih));
+    const asimKm = k.kmLimit ? Math.max(0, (km - Number(k.cikisKm || 0)) - Number(k.kmLimit) * gun) : 0;
+    const kmUcret = asimKm * Number(k.kmAsimUcret || 0);
+    const gec = Math.max(0, dd(k.donusTarih, dTar));
+    const gecUcret = gec * Number(k.gunlukUcret || 0);
+    document.getElementById('closeEkstraUcret').value = kmUcret + gecUcret;
+    document.getElementById('closeEkstraNot').innerText = `Öneri: KM aşımı ${asimKm} km = ${kmUcret} ₺ • Gecikme ${gec} gün = ${gecUcret} ₺ (değiştirebilirsiniz)`;
+}
+
+function sureUzat(kiraId) {
+    const db = getDB();
+    const k = db.kiralar.find(x => x.id === kiraId);
+    if (!k || k.durum !== 'Açık') return;
+    const yeni = prompt('Yeni dönüş tarihi (YYYY-AA-GG)\nMevcut: ' + k.donusTarih, k.donusTarih);
+    if (!yeni) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(yeni) || isNaN(new Date(yeni)) || yeni <= k.donusTarih) { showToast('Mevcut dönüş tarihinden sonra geçerli bir tarih girin.', 'danger'); return; }
+    const rr = db.rezervasyonlar.find(r => r.aracId === k.aracId && r.durum === 'Açık' && r.alisTarih <= yeni && r.iadeTarih >= k.donusTarih);
+    if (rr && !confirm(rr.rezNo + ' (' + rr.musteriAd + ') rezervasyonu ile çakışıyor. Yine de uzatılsın mı?')) return;
+    const gun = Math.round((new Date(yeni) - new Date(k.donusTarih)) / 864e5);
+    const ek = gun * Number(k.gunlukUcret || 0);
+    k.uzatmalar = (k.uzatmalar || []).concat({ eski: k.donusTarih, yeni: yeni, gun: gun, tutar: ek, tarih: getTodayStr() });
+    k.donusTarih = yeni;
+    k.toplamTutar = Number(k.toplamTutar || 0) + ek;
+    saveDB(db);
+    showToast(k.plaka + ': süre ' + gun + ' gün uzatıldı (+' + ek.toLocaleString('tr-TR') + ' ₺).');
+    loadPage(...(window.__cur || ['dashboard', 'Ana Sayfa / Kontrol Paneli', 'Ana Sayfa']));
+}
+
+function iptalRez(id, pageId, title) {
+    if (!confirm('Rezervasyon iptal edilsin mi?')) return;
+    const db = getDB();
+    const r = db.rezervasyonlar.find(x => x.id === id);
+    if (r) { r.durum = 'İptal'; r.iptalTarih = getTodayStr(); saveDB(db); showToast(r.rezNo + ' iptal edildi.', 'warning'); }
+    loadPage(pageId, title);
+}
+
 function saveArac(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
     const db = getDB();
-    const plaka = fd.get('plaka').toUpperCase().trim();
+    const plaka = fd.get('plaka').toUpperCase().replace(/\s+/g, '');
     if (db.araclar.some(a => a.plaka === plaka)) {
         showToast('Bu plaka zaten kayıtlı.', 'danger');
         return;
@@ -2342,6 +2369,7 @@ function saveKira(e) {
     if (Number(fd.get('cikisKm')) > arac.km) arac.km = Number(fd.get('cikisKm'));
 
     db.kiralar.push({
+        ...extraFields(fd),
         id: Date.now().toString(),
         sozlesmeNo: 'KRA-' + Math.floor(10000 + Math.random() * 90000),
         aracId: arac.id,
@@ -2368,7 +2396,6 @@ function saveKira(e) {
         ekHizmetler: window.ekFromForm(e.target),
         onOdeme: Number(fd.get('onOdeme') || 0),
         rezId: window.__rezConvActive || '',
-        kabisBildirildi: fd.get('kabisBildirildi') === 'on',
         faturaKesildi: fd.get('faturaKesildi') === 'on',
         personel: currentUser.kullaniciAdi,
         durum: 'Açık'
@@ -2386,6 +2413,7 @@ function saveRezervasyon(e) {
     const suruculer = collectDriversFromForm(fd);
 
     db.rezervasyonlar.push({
+        ...extraFields(fd),
         id: Date.now().toString(),
         rezNo: 'REZ-' + Math.floor(10000 + Math.random() * 90000),
         aracId: arac ? arac.id : '',
@@ -2440,7 +2468,8 @@ function openCloseKiraModal(kiraId) {
     const cf = document.getElementById('closeFatura');
     if (cf) cf.checked = !!kira.faturaKesildi;
     document.getElementById('closeKiraInfo').innerHTML = `<b>Plaka:</b> ${kira.plaka} | <b>Müşteri:</b> ${kira.musteriAd} | <b>Çıkış KM:</b> ${kira.cikisKm}`;
-    new bootstrap.Modal(document.getElementById('closeKiraModal')).show();
+    calcCloseExtra();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('closeKiraModal')).show();
 }
 
 function confirmCloseKira(e) {
@@ -2454,11 +2483,14 @@ function confirmCloseKira(e) {
     const db = getDB();
     const kira = db.kiralar.find(k => k.id === kiraId);
     if (kira) {
+        if (donusKm < Number(kira.cikisKm || 0)) { showToast('Dönüş KM, çıkış KM değerinden küçük olamaz.', 'danger'); return; }
+        if (donusTarih < kira.cikisTarih) { showToast('Dönüş tarihi çıkış tarihinden önce olamaz.', 'danger'); return; }
         kira.durum = 'Kapalı';
         kira.gercekDonusTarih = donusTarih;
         kira.donusKm = donusKm;
         kira.toplamTutar = Number(kira.toplamTutar) + ekstra;
         kira.teslimNotu = not;
+        kira.donusYakit = document.getElementById('closeYakit').value;
         const cf = document.getElementById('closeFatura');
         if (cf) kira.faturaKesildi = cf.checked;
 
@@ -2589,6 +2621,7 @@ function saveDynamicModule(e, modulId, title) {
 }
 
 function deleteItem(dbTable, id, pageId, title) {
+    if (currentUser && getKademeSeviye(currentUser.kademe) < 40) { showToast('Silme yetkiniz yok (Saha / Vale kademesi).', 'danger'); return; }
     if (!confirm('Kayıt silinsin mi?')) return;
     const db = getDB();
     db[dbTable] = db[dbTable].filter(item => item.id !== id);
@@ -2616,7 +2649,7 @@ function calcMusaitlikFiyat() {
     const d2 = new Date(document.getElementById('mfIade').value);
     const ekstraGunluk = Number(document.getElementById('mfEkstra').value || 0);
     let days = Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24));
-    if (days < 1) days = 1;
+    if (!(days >= 1)) days = 1;
 
     const bosAraclar = getDB().araclar.filter(a => a.durum === 'Boş');
     if (bosAraclar.length === 0) {
@@ -2683,28 +2716,17 @@ const TL=n=>Number(n||0).toLocaleString('tr-TR')+' ₺';
 const uid=()=>Date.now().toString()+Math.random().toString(36).slice(2,6);
 const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5)+1;
 const ov=(s1,e1,s2,e2)=>{const s=s1>s2?s1:s2,e=e1<e2?e1:e2;return e>=s?dd(s,e):0;};
-const _g=window.getDB;
-window.getDB=function(){const d=_g();d.kabisKayitlari=d.kabisKayitlari||[];return d;};
 const kiraOf=(db,a)=>db.kiralar.find(k=>k.aracId===a.id&&k.durum==='Açık');
 const rezList=(db,a)=>db.rezervasyonlar.filter(r=>r.aracId===a.id&&r.durum==='Açık'&&r.iadeTarih>=T()).sort((x,y)=>x.alisTarih.localeCompare(y.alisTarih));
-const kabisOf=(db,p)=>db.kabisKayitlari.find(x=>x.plaka===p&&x.durum==='Aktif');
 const dn=d=>d==='Serviste'?'Sanayide':d;
 const bc=d=>d==='Boş'?'bg-success':d==='Kirada'?'bg-warning text-dark':'bg-secondary';
-(function(){const db=getDB();let c=0;db.kiralar.forEach(k=>{if(k.durum==='Açık'&&k.kabisBildirildi&&!kabisOf(db,k.plaka)){db.kabisKayitlari.push({id:uid(),plaka:k.plaka,kiraId:k.id,musteri:k.musteriAd,tc:k.tcNo||'',tarih:k.cikisTarih,durum:'Aktif'});c=1;}});if(c)saveDB(db);})();
 
 function stats(db){const t=T(),o={toplam:db.araclar.length,bos:0,kirada:0,sanayi:0,rez:0,musait:0};
  const ids=new Set(db.rezervasyonlar.filter(r=>r.durum==='Açık'&&r.aracId&&r.iadeTarih>=t).map(r=>r.aracId));
  db.araclar.forEach(a=>{if(a.durum==='Boş')o.bos++;else if(a.durum==='Kirada')o.kirada++;else if(a.durum==='Serviste')o.sanayi++;if(ids.has(a.id))o.rez++;if(a.durum==='Boş'&&!ids.has(a.id))o.musait++;});
  o.atanmamis=db.rezervasyonlar.filter(r=>r.durum==='Açık'&&!r.aracId&&r.iadeTarih>=t).length;return o;}
-function kabisFark(db){return{
- kiradaYok:db.kiralar.filter(k=>k.durum==='Açık'&&!kabisOf(db,k.plaka)),
- kabisteYok:db.kabisKayitlari.filter(x=>x.durum==='Aktif'&&!db.kiralar.some(k=>k.durum==='Açık'&&k.plaka===x.plaka))};}
 const refresh=()=>{if(window.__cur)loadPage(...window.__cur);const m=document.getElementById('aiModal');if(m&&m.classList.contains('show'))renderAI();};
 
-window.kabisEkle=(p,kid)=>{const db=getDB();if(!kabisOf(db,p)){const k=db.kiralar.find(x=>x.id===kid);db.kabisKayitlari.push({id:uid(),plaka:p,kiraId:kid||'',musteri:k?.musteriAd||'',tc:k?.tcNo||'',tarih:T(),durum:'Aktif'});if(k)k.kabisBildirildi=true;saveDB(db);}showToast(p+' KABİS\'e kaydedildi.');refresh();};
-window.kabisKapat=id=>{const db=getDB(),x=db.kabisKayitlari.find(y=>y.id===id);if(x){x.durum='Kapalı';x.kapanis=T();saveDB(db);}showToast('KABİS kaydı kapatıldı.');refresh();};
-window.saveKabis=e=>{e.preventDefault();const fd=new FormData(e.target),db=getDB(),p=fd.get('plaka');if(kabisOf(db,p)){showToast('Bu plaka için aktif KABİS kaydı var.','danger');return;}
- const k=db.kiralar.find(x=>x.plaka===p&&x.durum==='Açık');db.kabisKayitlari.push({id:uid(),plaka:p,kiraId:k?k.id:'',musteri:fd.get('musteri')||k?.musteriAd||'',tc:fd.get('tc')||k?.tcNo||'',tarih:fd.get('tarih'),durum:'Aktif'});if(k)k.kabisBildirildi=true;saveDB(db);showToast('KABİS bildirimi kaydedildi.');refresh();};
 window.aracSanayi=(id,on)=>{const db=getDB(),a=db.araclar.find(x=>x.id===id);if(!a)return;
  if(on&&a.durum==='Boş'){a.durum='Serviste';db.servisler.push({id:uid(),plaka:a.plaka,islemTipi:'Sanayiye alındı',tarih:T(),km:a.km,tutar:0,aciklama:''});}
  else if(!on&&a.durum==='Serviste')a.durum='Boş';saveDB(db);showToast(a.plaka+(on?' sanayiye alındı.':' sanayiden çıkarıldı, boşta.'));refresh();};
@@ -2712,13 +2734,10 @@ window.aracFiltre=v=>{const s=document.getElementById('aracDurumFilter');if(s){s
 
 const _sk=window.saveKira;window.saveKira=function(e){const fd=new FormData(e.target);
  if(fd.get('donusTarih')<fd.get('cikisTarih')){showToast('Dönüş tarihi çıkıştan önce olamaz.','danger');e.preventDefault();return;}
- const on=fd.get('kabisBildirildi')==='on',n=getDB().kiralar.length;_sk(e);const db=getDB();
- if(db.kiralar.length>n&&on){const k=db.kiralar[db.kiralar.length-1];if(!kabisOf(db,k.plaka)){db.kabisKayitlari.push({id:uid(),plaka:k.plaka,kiraId:k.id,musteri:k.musteriAd,tc:k.tcNo||'',tarih:k.cikisTarih,durum:'Aktif'});saveDB(db);}}};
-const _cc=window.confirmCloseKira;window.confirmCloseKira=function(e){const id=document.getElementById('closeKiraId').value,ck=document.getElementById('closeKabis')?.checked;_cc(e);
- if(ck){const db=getDB(),k=db.kiralar.find(x=>x.id===id);if(k){db.kabisKayitlari.forEach(x=>{if(x.durum==='Aktif'&&(x.kiraId===id||x.plaka===k.plaka)){x.durum='Kapalı';x.kapanis=T();}});saveDB(db);}}};
+ _sk(e);};
 const _di=window.deleteItem;window.deleteItem=function(tb,id,pg,ti){let acik=null;if(tb==='kiralar')acik=getDB().kiralar.find(k=>k.id===id&&k.durum==='Açık');
  if(tb==='araclar'){const db=getDB(),a=db.araclar.find(x=>x.id===id);if(a&&a.durum==='Kirada'){showToast('Kiradaki araç silinemez. Önce sözleşmeyi kapatın.','danger');return;}}
- _di(tb,id,pg,ti);if(acik){const db=getDB();if(!db.kiralar.some(k=>k.id===id)){const a=db.araclar.find(x=>x.id===acik.aracId);if(a&&a.durum==='Kirada')a.durum='Boş';db.kabisKayitlari.forEach(x=>{if(x.durum==='Aktif'&&x.kiraId===id){x.durum='Kapalı';x.kapanis=T();}});saveDB(db);loadPage(pg,ti);}}};
+ _di(tb,id,pg,ti);if(acik){const db=getDB();if(!db.kiralar.some(k=>k.id===id)){const a=db.araclar.find(x=>x.id===acik.aracId);if(a&&a.durum==='Kirada')a.durum='Boş';saveDB(db);loadPage(pg,ti);}}};
 const _sr=window.saveRezervasyon;window.saveRezervasyon=function(e){const fd=new FormData(e.target),id=fd.get('aracId'),s=fd.get('cikisTarih'),b=fd.get('donusTarih');
  if(s>b){showToast('İade tarihi alıştan önce olamaz.','danger');e.preventDefault();return;}
  if(id){const db=getDB(),c=db.rezervasyonlar.find(r=>r.aracId===id&&r.durum==='Açık'&&r.alisTarih<=b&&r.iadeTarih>=s)||db.kiralar.find(k=>k.aracId===id&&k.durum==='Açık'&&k.cikisTarih<=b&&k.donusTarih>=s);
@@ -2745,12 +2764,12 @@ NEW.tum_araclar=(ws,db,t,ti,id)=>{const s=stats(db),c=(l,v,k,f)=>`<div class="co
   const don=k?`${k.donusTarih}${k.donusTarih<T()?' <span class="badge bg-danger">GECİKTİ</span>':''}`:'-';
   return `${pl(a)}${lbl(a)}<td>${E(a.grup)}</td><td>${rb(db,a)}</td><td>${kim}</td><td>${don}</td><td>${act(a,id,ti)}</td>`;},
  `<div class="row g-2 mb-3">${c('TOPLAM',s.toplam,'dark','ALL')}${c('BOŞ',s.bos,'success','Boş')}${c('KİRADA',s.kirada,'warning','Kirada')}${c('SANAYİDE',s.sanayi,'secondary','Serviste')}${c('REZERVASYONDA',s.rez,'info',null)}</div>`);};
-NEW.detayli_arac_listesi=(ws,db,t,ti,id)=>shell(ws,['Plaka','Araç & Teknik Grup','Sınıf / Renk / Yıl','Şasi & Motor No','Güncel KM','Tarife (Gün/Hafta/Ay)','Trafik / Kasko / Muayene','MTV','KABİS','Durum & Detay','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),r=rezList(db,a)[0];
- return `${pl(a)}${lbl(a)}<td class="small"><b>${E(a.grup)}</b><br>${E(a.renk||'-')} / ${E(a.yil)}</td><td class="small text-muted">Şasi: ${E(a.sasiNo||'-')}<br>Motor: ${E(a.motorNo||'-')}</td><td class="fw-bold">${Number(a.km).toLocaleString('tr-TR')} km</td><td class="small"><b class="text-success">${TL(a.gunlukFiyat)}</b>/gün<br>Hft: ${TL(a.haftalikFiyat)} | Ay: ${TL(a.aylikFiyat)}</td><td class="small">Trafik: ${exp(a.trafikSigortaBitis)}<br>Kasko: ${exp(a.kaskoBitis)}<br>Muayene: ${exp(a.muayeneBitis)}</td><td class="small">${E(a.mtvDurum||'-')}</td><td>${kabisOf(db,a.plaka)?'<span class="badge bg-success">KABİS\'te</span>':'<span class="badge bg-light text-dark border">Yok</span>'}</td><td>${rb(db,a)}<div class="small mt-1">${k?'Kiracı: '+E(k.musteriAd)+' (dönüş '+k.donusTarih+')':''}${r?'<br>Rez: '+E(r.musteriAd):''}</div></td><td>${act(a,id,ti)}</td>`;});
+NEW.detayli_arac_listesi=(ws,db,t,ti,id)=>shell(ws,['Plaka','Araç & Teknik Grup','Sınıf / Renk / Yıl','Şasi & Motor No','Güncel KM','Tarife (Gün/Hafta/Ay)','Trafik / Kasko / Muayene','MTV','Durum & Detay','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),r=rezList(db,a)[0];
+ return `${pl(a)}${lbl(a)}<td class="small"><b>${E(a.grup)}</b><br>${E(a.renk||'-')} / ${E(a.yil)}</td><td class="small text-muted">Şasi: ${E(a.sasiNo||'-')}<br>Motor: ${E(a.motorNo||'-')}</td><td class="fw-bold">${Number(a.km).toLocaleString('tr-TR')} km</td><td class="small"><b class="text-success">${TL(a.gunlukFiyat)}</b>/gün<br>Hft: ${TL(a.haftalikFiyat)} | Ay: ${TL(a.aylikFiyat)}</td><td class="small">Trafik: ${exp(a.trafikSigortaBitis)}<br>Kasko: ${exp(a.kaskoBitis)}<br>Muayene: ${exp(a.muayeneBitis)}</td><td class="small">${E(a.mtvDurum||'-')}</td><td>${rb(db,a)}<div class="small mt-1">${k?'Kiracı: '+E(k.musteriAd)+' (dönüş '+k.donusTarih+')':''}${r?'<br>Rez: '+E(r.musteriAd):''}</div></td><td>${act(a,id,ti)}</td>`;});
 NEW.arac_park_durumu=(ws,db)=>{const g={};db.araclar.forEach(a=>(g[a.sube||'Merkez']=g[a.sube||'Merkez']||[]).push(a));
  ws.innerHTML=bar(ARB)+`<div class="row g-3">${Object.keys(g).map(k=>{const l=g[k],c=d=>l.filter(a=>a.durum===d).length;return `<div class="col-md-6"><div class="card-panel"><div class="d-flex justify-content-between flex-wrap gap-1 mb-2"><h6 class="fw-bold mb-0"><i class="fa-solid fa-location-dot text-primary me-1"></i>${E(k)} (${l.length})</h6><span><span class="badge bg-success">Boş ${c('Boş')}</span> <span class="badge bg-warning text-dark">Kirada ${c('Kirada')}</span> <span class="badge bg-secondary">Sanayi ${c('Serviste')}</span></span></div><div class="d-flex flex-wrap gap-1">${l.map(a=>`<span class="badge ${bc(a.durum)} fs-6" title="${E(formatAracFullLabel(a))} - ${dn(a.durum)}">${E(a.plaka)}</span>`).join('')}</div></div></div>`;}).join('')||'<div class="alert alert-info">Araç yok.</div>'}</div>`;};
-NEW.arac_gunluk_durum=(ws,db)=>{ws.innerHTML=bar()+tbl(['Plaka','Araç','Bugünkü Durum','Kimde','Dönüş / Gecikme','Sonraki Rezervasyon','KABİS'],db.araclar.map(a=>{const k=kiraOf(db,a),r=rezList(db,a)[0],g=k&&k.donusTarih<T()?getDelayDays(k.donusTarih):0;
- return `<tr>${pl(a)}<td class="fw-semibold text-primary">${E(formatAracFullLabel(a))}</td><td>${rb(db,a)}</td><td>${k?E(k.musteriAd):'-'}</td><td>${k?k.donusTarih+(g?` <span class="badge bg-danger">${g} gün gecikti</span>`:''):'-'}</td><td>${r?`${r.alisTarih} → ${r.iadeTarih} • ${E(r.musteriAd)}`:'-'}</td><td>${kabisOf(db,a.plaka)?'<span class="badge bg-success">Var</span>':(k?'<span class="badge bg-danger">EKSİK</span>':'-')}</td></tr>`;}));};
+NEW.arac_gunluk_durum=(ws,db)=>{ws.innerHTML=bar()+tbl(['Plaka','Araç','Bugünkü Durum','Kimde','Dönüş / Gecikme','Sonraki Rezervasyon'],db.araclar.map(a=>{const k=kiraOf(db,a),r=rezList(db,a)[0],g=k&&k.donusTarih<T()?getDelayDays(k.donusTarih):0;
+ return `<tr>${pl(a)}<td class="fw-semibold text-primary">${E(formatAracFullLabel(a))}</td><td>${rb(db,a)}</td><td>${k?E(k.musteriAd):'-'}</td><td>${k?k.donusTarih+(g?` <span class="badge bg-danger">${g} gün gecikti</span>`:''):'-'}</td><td>${r?`${r.alisTarih} → ${r.iadeTarih} • ${E(r.musteriAd)}`:'-'}</td></tr>`;}));};
 NEW.km_detay_listesi=(ws,db)=>{ws.innerHTML=bar()+tbl(['Plaka','Araç','Güncel KM','Kiralamalarda Yapılan KM','Son Servis KM','Servisten Beri KM','Bakım Durumu'],db.araclar.map(a=>{
  const kt=db.kiralar.filter(k=>k.plaka===a.plaka&&k.durum==='Kapalı'&&k.donusKm>k.cikisKm).reduce((s,k)=>s+(k.donusKm-k.cikisKm),0);
  const sv=db.servisler.filter(x=>x.plaka===a.plaka&&Number(x.km)>0).sort((x,y)=>(y.tarih||'').localeCompare(x.tarih||''))[0],sk=sv?Number(sv.km):null,fark=sk!==null?a.km-sk:null;
@@ -2766,13 +2785,13 @@ window.trhRender=()=>{const db=getDB(),s=document.getElementById('trhS').value,e
   return `<tr>${pl(a)}<td class="fw-semibold text-primary">${E(formatAracFullLabel(a))}</td><td>${kg}</td><td>${rg}</td><td>${tot-kg-rg}</td><td><div class="progress" style="height:18px"><div class="progress-bar" style="width:${Math.round(kg/tot*100)}%">%${Math.round(kg/tot*100)}</div></div></td><td>${rb(db,a)}</td></tr>`;}));};
 NEW.tarih_arac_raporu=(ws)=>{const t=T();ws.innerHTML=bar()+`<div class="card-panel mb-3"><div class="row g-2 align-items-end"><div class="col-md-3"><label class="small fw-bold">Başlangıç</label><input type="date" id="trhS" class="form-control" value="${t.slice(0,8)}01" onchange="trhRender()"></div><div class="col-md-3"><label class="small fw-bold">Bitiş</label><input type="date" id="trhE" class="form-control" value="${t}" onchange="trhRender()"></div></div></div><div id="trhBox"></div>`;trhRender();};
 
-function kbBoxes(f){const a=f.kiradaYok,b=f.kabisteYok;return `<div class="card-panel mb-3 border-danger"><h6 class="fw-bold text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Kirada olup KABİS'te olmayan araçlar (${a.length})</h6>${tbl(['Plaka','Müşteri','Çıkış','İşlem'],a.map(k=>`<tr><td><span class="badge bg-dark">${E(k.plaka)}</span></td><td>${E(k.musteriAd)}</td><td>${k.cikisTarih}</td><td><button class="btn btn-sm btn-danger" onclick="kabisEkle('${E(k.plaka)}','${k.id}')">KABİS'e Kaydet</button></td></tr>`)).replace('card-panel','')}</div>
-<div class="card-panel border-warning"><h6 class="fw-bold text-warning"><i class="fa-solid fa-triangle-exclamation me-1"></i>KABİS'te olup kirada olmayan araçlar (${b.length})</h6>${tbl(['Plaka','Müşteri','KABİS Tarihi','İşlem'],b.map(x=>`<tr><td><span class="badge bg-dark">${E(x.plaka)}</span></td><td>${E(x.musteri||'-')}</td><td>${x.tarih}</td><td><button class="btn btn-sm btn-warning" onclick="kabisKapat('${x.id}')">KABİS'i Kapat</button></td></tr>`)).replace('card-panel','')}</div>`;}
-NEW.kabis_kontrol=(ws,db)=>{ws.innerHTML=bar()+kbBoxes(kabisFark(db));};
-NEW.kabis_raporu=(ws,db,t,ti,id)=>{ws.innerHTML=bar()+`<div class="card-panel mb-3"><h6 class="fw-bold text-primary">Yeni KABİS Bildirimi</h6><form onsubmit="saveKabis(event)" class="row g-2"><div class="col-md-3"><select name="plaka" class="form-select form-select-sm" required><option value="">-- Araç --</option>${db.araclar.map(a=>`<option value="${E(a.plaka)}">${E(a.plaka)} - ${E(formatAracFullLabel(a))}</option>`).join('')}</select></div><div class="col-md-3"><input name="musteri" class="form-control form-control-sm" placeholder="Müşteri (boşsa kiradan alınır)"></div><div class="col-md-2"><input name="tc" class="form-control form-control-sm" placeholder="TC / Pasaport"></div><div class="col-md-2"><input type="date" name="tarih" class="form-control form-control-sm" value="${t}" required></div><div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Bildir</button></div></form></div>`+
- tbl(['Plaka','Müşteri','TC','Bildirim','Kapanış','Durum','Kirada mı?','İşlem'],db.kabisKayitlari.slice().reverse().map(x=>{const k=db.kiralar.some(y=>y.durum==='Açık'&&y.plaka===x.plaka);return `<tr><td><span class="badge bg-dark">${E(x.plaka)}</span></td><td>${E(x.musteri||'-')}</td><td>${E(x.tc||'-')}</td><td>${x.tarih}</td><td>${x.kapanis||'-'}</td><td><span class="badge ${x.durum==='Aktif'?'bg-success':'bg-secondary'}">${x.durum}</span></td><td>${k?'Evet':'<span class="text-danger">Hayır</span>'}</td><td>${x.durum==='Aktif'?`<button class="btn btn-sm btn-warning me-1" onclick="kabisKapat('${x.id}')">Kapat</button>`:''}<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kabisKayitlari','${x.id}','${id}','${ti}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;}));};
-NEW.kabis_islem_raporu=(ws,db)=>{const ev=[];db.kabisKayitlari.forEach(x=>{ev.push({d:x.tarih,t:'KABİS Bildirimi (Giriş)',x});if(x.kapanis)ev.push({d:x.kapanis,t:'KABİS Kapatma (Çıkış)',x});});ev.sort((a,b)=>b.d.localeCompare(a.d));
- ws.innerHTML=bar()+tbl(['Tarih','İşlem','Plaka','Müşteri'],ev.map(e=>`<tr><td>${e.d}</td><td><span class="badge ${/Giriş/.test(e.t)?'bg-success':'bg-secondary'}">${e.t}</span></td><td><span class="badge bg-dark">${E(e.x.plaka)}</span></td><td>${E(e.x.musteri||'-')}</td></tr>`));};
+NEW.periyodik_servis_raporu=NEW.km_detay_listesi;NEW.periyodik_km_sinirlari=NEW.km_detay_listesi;
+NEW.musteri_listesi=(ws,db)=>{const m={},key=(tc,ad)=>String(tc||ad||'').toLowerCase().trim(),get=(ad,tc,tel)=>{const k=key(tc,ad);return m[k]=m[k]||{ad:ad,tc:tc||'',tel:tel||'',n:0,r:0,t:0,son:''};};
+ db.kiralar.forEach(k=>{const o=get(k.musteriAd,k.tcNo,k.telefon);o.n++;o.t+=Number(k.toplamTutar||0);if(k.cikisTarih>o.son)o.son=k.cikisTarih;});
+ db.rezervasyonlar.filter(r=>r.durum==='Açık').forEach(r=>get(r.musteriAd,r.tcNo,r.telefon).r++);
+ db.cariler.forEach(c=>get(c.unvan,c.tcVergiNo,c.telefon));
+ const kl=db.karaListe||[],bad=o=>kl.some(x=>(x.tc&&x.tc===o.tc)||String(x.ad||'').toLowerCase()===String(o.ad||'').toLowerCase());
+ ws.innerHTML=bar()+`<div class="alert alert-info py-2 small">Müşteriler kira, açık rezervasyon ve cari kayıtlarından otomatik derlenir.</div>`+tbl(['Müşteri','TC / Vergi No','Telefon','Kira','Açık Rez.','Toplam Ciro','Son Kira','Durum'],Object.values(m).filter(o=>o.ad).sort((a,b)=>b.t-a.t).map(o=>`<tr><td class="fw-bold">${E(o.ad)}</td><td>${E(o.tc||'-')}</td><td>${E(o.tel||'-')}</td><td>${o.n}</td><td>${o.r}</td><td class="fw-bold text-success">${TL(o.t)}</td><td>${o.son||'-'}</td><td>${bad(o)?'<span class="badge bg-danger">Kara Liste</span>':'<span class="badge bg-success">Normal</span>'}</td></tr>`));};
 NEW.rez_kaynak_raporu=(ws,db)=>{const g={};db.rezervasyonlar.forEach(r=>{const k=r.kaynak||'Belirtilmemiş';g[k]=g[k]||{n:0,a:0,t:0};g[k].n++;if(r.durum==='Açık')g[k].a++;g[k].t+=Number(r.tutar||0);});
  ws.innerHTML=bar()+tbl(['Kaynak','Toplam Rez.','Açık','Toplam Tutar'],Object.keys(g).map(k=>`<tr><td class="fw-bold">${E(k)}</td><td>${g[k].n}</td><td>${g[k].a}</td><td class="fw-bold text-success">${TL(g[k].t)}</td></tr>`));};
 
@@ -2781,24 +2800,26 @@ function uyarilar(db){const t=T(),u=[],s30=addDaysStr(30);
  db.araclar.forEach(a=>[['Trafik sigortası',a.trafikSigortaBitis],['Kasko',a.kaskoBitis],['Muayene',a.muayeneBitis]].forEach(([n,d])=>{if(d&&d<t)u.push({c:'danger',x:`${a.plaka} ${n} süresi doldu (${d}).`});else if(d&&d<=s30)u.push({c:'warning',x:`${a.plaka} ${n} 30 gün içinde bitiyor (${d}).`});}));
  db.rezervasyonlar.filter(r=>r.durum==='Açık'&&!r.aracId&&r.alisTarih<=addDaysStr(3)&&r.iadeTarih>=t).forEach(r=>u.push({c:'warning',x:`${r.rezNo} (${r.musteriAd}) ${r.alisTarih} tarihli rezervasyona araç atanmamış.`}));
  const nf=db.kiralar.filter(k=>!k.faturaKesildi).length;if(nf)u.push({c:'info',x:`${nf} sözleşmenin faturası kesilmemiş.`});
+ const n0=db.araclar.filter(a=>!Number(a.gunlukFiyat)).length;if(n0)u.push({c:'info',x:`${n0} aracın günlük kira fiyatı girilmemiş (Araç Listesi → Düzenle ya da Tarife → Araçlara Uygula).`});
+ const nd=db.araclar.filter(a=>!a.trafikSigortaBitis||!a.kaskoBitis||!a.muayeneBitis).length;if(nd)u.push({c:'info',x:`${nd} aracın trafik sigortası / kasko / muayene tarihi eksik.`});
  db.araclar.filter(a=>a.durum==='Serviste').forEach(a=>u.push({c:'secondary',x:`${a.plaka} sanayide; işi bitince "Sanayiden Çıkar" ile boşa alın.`}));return u;}
-function renderAI(){const db=getDB(),s=stats(db),f=kabisFark(db),u=uyarilar(db);
+window.uyarilar=uyarilar;
+function renderAI(){const db=getDB(),s=stats(db),u=uyarilar(db);
  const c=(l,v,k,sub)=>`<div class="col-6 col-md-2"><div class="stat-card border-start border-4 border-${k}"><div class="small fw-bold text-muted">${l}</div><div class="fs-3 fw-bold">${v}</div><div class="small text-muted">${sub||'&nbsp;'}</div></div></div>`;
- document.getElementById('aiBody').innerHTML=`<div class="row g-2 mb-3">${c('TOPLAM ARAÇ',s.toplam,'dark')}${c('BOŞ',s.bos,'success',s.musait+' tanesi rezervasyonsuz')}${c('KİRADA',s.kirada,'warning')}${c('SANAYİDE',s.sanayi,'secondary')}${c('REZERVASYONDA',s.rez,'info',s.atanmamis?s.atanmamis+' rez. araçsız':'')}${c('KABİS FARKI',f.kiradaYok.length+f.kabisteYok.length,(f.kiradaYok.length+f.kabisteYok.length)?'danger':'success',(f.kiradaYok.length+f.kabisteYok.length)?'düzeltilmeli':'Sorun yok')}</div>
- <div class="input-group mb-3"><input id="aiQ" class="form-control" placeholder="Asistana sorun: kaç araç boş? kabis farkı? geciken var mı? 38 REN 380 nerede?" onkeydown="if(event.key==='Enter')aiAsk()"><button class="btn btn-primary" onclick="aiAsk()"><i class="fa-solid fa-paper-plane me-1"></i>Sor</button></div><div id="aiAns" class="mb-3"></div>
- <h6 class="fw-bold">KABİS Karşılaştırması</h6>${kbBoxes(f)}<h6 class="fw-bold mt-4">Uyarılar & Öneriler (${u.length})</h6>${u.length?u.map(x=>`<div class="alert alert-${x.c} py-1 px-2 small mb-1">${E(x.x)}</div>`).join(''):'<div class="alert alert-success py-2 small">Her şey yolunda görünüyor.</div>'}`;}
+ document.getElementById('aiBody').innerHTML=`<div class="row g-2 mb-3">${c('TOPLAM ARAÇ',s.toplam,'dark')}${c('BOŞ',s.bos,'success',s.musait+' tanesi rezervasyonsuz')}${c('KİRADA',s.kirada,'warning')}${c('SANAYİDE',s.sanayi,'secondary')}${c('REZERVASYONDA',s.rez,'info',s.atanmamis?s.atanmamis+' rez. araçsız':'')}</div>
+ <div class="input-group mb-3"><input id="aiQ" class="form-control" placeholder="Asistana sorun: kaç araç boş? geciken var mı? 38 REN 380 nerede?" onkeydown="if(event.key==='Enter')aiAsk()"><button class="btn btn-primary" onclick="aiAsk()"><i class="fa-solid fa-paper-plane me-1"></i>Sor</button></div><div id="aiAns" class="mb-3"></div>
+ <h6 class="fw-bold">Uyarılar & Öneriler (${u.length})</h6>${u.length?u.map(x=>`<div class="alert alert-${x.c} py-1 px-2 small mb-1">${E(x.x)}</div>`).join(''):'<div class="alert alert-success py-2 small">Her şey yolunda görünüyor.</div>'}`;}
 window.openAI=()=>{if(!document.getElementById('aiModal'))document.body.insertAdjacentHTML('beforeend',`<div class="modal fade" id="aiModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold"><i class="fa-solid fa-robot me-2"></i>Yapay Zeka Filo Asistanı</h6><button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body bg-light" id="aiBody"></div></div></div></div>`);renderAI();bootstrap.Modal.getOrCreateInstance(document.getElementById('aiModal')).show();};
-window.aiAsk=()=>{const q=document.getElementById('aiQ').value.toLowerCase().trim(),db=getDB(),s=stats(db),f=kabisFark(db),t=T();if(!q)return;const P=l=>l.length?l.map(x=>`<span class="badge bg-dark me-1">${E(x)}</span>`).join(''):'<i>yok</i>';let h='';
+window.aiAsk=()=>{const q=document.getElementById('aiQ').value.toLowerCase().trim(),db=getDB(),s=stats(db),t=T();if(!q)return;const P=l=>l.length?l.map(x=>`<span class="badge bg-dark me-1">${E(x)}</span>`).join(''):'<i>yok</i>';let h='';
  const qq=q.replace(/\s/g,''),a=db.araclar.find(x=>qq.includes(x.plaka.toLowerCase().replace(/\s/g,'')));
- if(a){const k=kiraOf(db,a),r=rezList(db,a)[0];h=`<b>${E(a.plaka)}</b> (${E(formatAracFullLabel(a))}): <b>${dn(a.durum)}</b>.${k?` Kiracı ${E(k.musteriAd)}, dönüş ${k.donusTarih}.`:''}${r?` Sonraki rezervasyon ${r.alisTarih}–${r.iadeTarih} (${E(r.musteriAd)}).`:''} KABİS: ${kabisOf(db,a.plaka)?'var':'yok'}. Belgeler: trafik ${a.trafikSigortaBitis||'-'}, kasko ${a.kaskoBitis||'-'}, muayene ${a.muayeneBitis||'-'}.`;}
- else if(/kabis/.test(q))h=`Kirada olup KABİS'te olmayan: ${P(f.kiradaYok.map(k=>k.plaka))}<br>KABİS'te olup kirada olmayan: ${P(f.kabisteYok.map(x=>x.plaka))}`;
+ if(a){const k=kiraOf(db,a),r=rezList(db,a)[0];h=`<b>${E(a.plaka)}</b> (${E(formatAracFullLabel(a))}): <b>${dn(a.durum)}</b>.${k?` Kiracı ${E(k.musteriAd)}, dönüş ${k.donusTarih}.`:''}${r?` Sonraki rezervasyon ${r.alisTarih}–${r.iadeTarih} (${E(r.musteriAd)}).`:''} Belgeler: trafik ${a.trafikSigortaBitis||'-'}, kasko ${a.kaskoBitis||'-'}, muayene ${a.muayeneBitis||'-'}.`;}
  else if(/gecik/.test(q)){const g=db.kiralar.filter(k=>k.durum==='Açık'&&k.donusTarih<t);h=g.length?`${g.length} geciken: `+g.map(k=>`${E(k.plaka)} (${getDelayDays(k.donusTarih)} gün)`).join(', '):'Geciken araç yok.';}
  else if(/sanayi|servis|bakım|bakim/.test(q))h=`Sanayide ${s.sanayi} araç: ${P(db.araclar.filter(x=>x.durum==='Serviste').map(x=>x.plaka))}`;
  else if(/rezerv/.test(q))h=`Rezervasyonda ${s.rez} araç: ${P(db.araclar.filter(x=>rezList(db,x).length).map(x=>x.plaka))}${s.atanmamis?`<br>Araç atanmamış ${s.atanmamis} rezervasyon var.`:''}`;
  else if(/kira/.test(q))h=`Kirada ${s.kirada} araç: ${P(db.araclar.filter(x=>x.durum==='Kirada').map(x=>x.plaka))}`;
  else if(/boş|bos|müsait|musait/.test(q))h=`Boş ${s.bos} araç (${s.musait} tanesi rezervasyonsuz): ${P(db.araclar.filter(x=>x.durum==='Boş').map(x=>x.plaka))}`;
  else if(/sigorta|kasko|muayene|belge/.test(q)){const u=uyarilar(db).filter(x=>/sigorta|Kasko|Muayene/.test(x.x));h=u.length?u.map(x=>E(x.x)).join('<br>'):'Süresi dolan veya yaklaşan belge yok.';}
- else h=`Özet: ${s.toplam} araç • ${s.bos} boş • ${s.kirada} kirada • ${s.sanayi} sanayide • ${s.rez} rezervasyonda • KABİS farkı ${f.kiradaYok.length+f.kabisteYok.length}. Şunları sorabilirsiniz: boş araçlar, kirada, sanayi, rezervasyon, kabis, geciken, sigorta/kasko, ya da bir plaka.`;
+ else h=`Özet: ${s.toplam} araç • ${s.bos} boş • ${s.kirada} kirada • ${s.sanayi} sanayide • ${s.rez} rezervasyonda. Şunları sorabilirsiniz: boş araçlar, kirada, sanayi, rezervasyon, geciken, sigorta/kasko, ya da bir plaka.`;
  document.getElementById('aiAns').innerHTML=`<div class="alert alert-primary mb-0"><i class="fa-solid fa-robot me-1"></i> ${h}</div>`;};
 
 const F=(n,l,t='text',r=0)=>({n,l,t,r}),S=(n,l,o)=>({n,l,t:'select',o}),P=()=>({n:'plaka',l:'Araç',t:'plaka'}),ODM=['Nakit','Kredi Kartı','Havale/EFT','Cari'],GRP=['Ekonomik','Orta Sınıf','SUV','Lüks','Ticari'];
@@ -2924,7 +2945,7 @@ window.ekRender=function(id){
 };
 window.ekKaydet=function(e,id){e.preventDefault();const m=M[id],fd=new FormData(e.target),r={id:uid()};
  m.f.forEach(f=>r[f[0]]=String(fd.get(f[0])||'').trim());if(id==='ek_ek'){const u=Number(r.ucret);if(r.ucret===''||isNaN(u)||u<0){showToast('Geçerli bir ücret girin (ücretsizse 0).','danger');return;}r.ucret=String(u);}const db=getDB();(db[m.k]=db[m.k]||[]).push(r);saveDB(db);showToast('Kaydedildi.');ekRender(id);};
-window.ekSil=function(id,rid){if(!confirm('Kayıt silinsin mi?'))return;const m=M[id],db=getDB();db[m.k]=(db[m.k]||[]).filter(x=>x.id!==rid);saveDB(db);ekRender(id);};
+window.ekSil=function(id,rid){if(getKademeSeviye(currentUser.kademe)<40){showToast('Silme yetkiniz yok.','danger');return;}if(!confirm('Kayıt silinsin mi?'))return;const m=M[id],db=getDB();db[m.k]=(db[m.k]||[]).filter(x=>x.id!==rid);saveDB(db);ekRender(id);};
 const _lp2=window.loadPage;
 window.loadPage=function(id,title,cat='Ana Sayfa',el=null){
  if(M[id]||id==='ek_finans'){
@@ -2990,6 +3011,7 @@ const _sr=window.saveRezervasyon;
 window.saveRezervasyon=function(e){const fd=new FormData(e.target);if(!ekKontrol(fd,getDB(),'rez',null)){e.preventDefault();return;}return _sr.apply(this,arguments);};
 const _lp3=window.loadPage;
 window.loadPage=function(id){const r=_lp3.apply(this,arguments);
+ if(id==='dashboard'&&currentUser&&window.uyarilar){const u=window.uyarilar(getDB()).filter(x=>x.c!=='secondary'),w3=document.getElementById('app-workspace');if(w3&&u.length)w3.insertAdjacentHTML('beforeend','<div class="card-panel mt-4"><h6 class="fw-bold mb-2"><i class="fa-solid fa-bell text-warning me-2"></i>Uyarılar ('+u.length+')</h6>'+u.slice(0,12).map(x=>'<div class="alert alert-'+x.c+' py-1 px-2 small mb-1">'+E(x.x)+'</div>').join('')+(u.length>12?'<div class="small text-muted">+'+(u.length-12)+' uyarı daha var; tamamı Yapay Zeka Asistanı\'nda.</div>':'')+'</div>');}
  if(id==='yeni_kira'){window.__rezConvActive=window.__rezConvId||null;const P=window.__rezPre;window.__rezConvId=null;window.__rezPre=null;
   if(P){const set=(n,v)=>{const f=document.querySelector('#app-workspace [name="'+n+'"]');if(f&&v)f.value=v;};
    ['tcNo','depozito','onOdeme','notlar'].forEach(n=>set(n,P[n]));
