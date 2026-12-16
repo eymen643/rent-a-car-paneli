@@ -1,4 +1,4 @@
-<!DOCTYPE html><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
@@ -304,16 +304,16 @@
                 <i class="fa-solid fa-car-side fs-4"></i>
             </div>
             <h5 class="fw-bold mb-0">RENT A CAR & FİLO ERP</h5>
-            <small class="text-muted">Yönetim Paneli Girişi (Varsayılan: master / 1234)</small>
+            <small class="text-muted">Yönetim Paneli Girişi (oturum 30 gün açık kalır)</small>
         </div>
         <form onsubmit="handleLogin(event)">
             <div class="mb-3">
                 <label class="form-label small fw-bold">Kullanıcı Adı</label>
-                <input type="text" id="loginUser" class="form-control" value="master" autocomplete="username" required>
+                <input type="text" id="loginUser" class="form-control" placeholder="Kullanıcı adınız" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required>
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Şifre</label>
-                <input type="password" id="loginPass" class="form-control" value="1234" autocomplete="current-password" required>
+                <input type="password" id="loginPass" class="form-control" placeholder="Şifreniz" autocomplete="current-password" autocapitalize="none" required>
             </div>
             <div id="loginError" class="alert alert-danger py-2 small d-none">Kullanıcı adı veya şifre hatalı.</div>
             <button type="submit" class="btn btn-primary w-100 fw-bold py-2">Giriş Yap</button>
@@ -332,7 +332,7 @@
             <div class="text-white fw-bold" id="activeUserDisplay">-</div>
             <span class="badge bg-info text-dark" style="font-size:0.7rem;" id="activeRoleDisplay">-</span>
         </div>
-        <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="logout()" title="Oturumu Kapat"><i class="fa-solid fa-right-from-bracket"></i></button>
+        <div class="d-flex gap-1"><button class="btn btn-sm btn-outline-warning py-0 px-2" onclick="sifreDegistir()" title="Şifre Değiştir"><i class="fa-solid fa-key"></i></button><button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="logout()" title="Oturumu Kapat"><i class="fa-solid fa-right-from-bracket"></i></button></div>
     </div>
     <div class="menu-search">
         <input type="text" id="menuSearchInput" class="form-control form-control-sm" placeholder="Menüde hızlı ara..." onkeyup="filterMenu()">
@@ -369,6 +369,7 @@
             <button class="btn btn-sm btn-outline-primary" onclick="loadPage('tum_araclar', 'Tüm Araçlar & Filo Arama', 'Araçlar')"><i class="fa-solid fa-car me-1"></i> Araçlar</button>
             <button class="btn btn-sm fw-semibold text-white" style="background:#7c3aed" onclick="openAI()"><i class="fa-solid fa-robot me-1"></i> Yapay Zeka</button>
             <button class="btn btn-sm btn-outline-secondary" onclick="exportBackup()" title="Verileri Yedekle"><i class="fa-solid fa-download"></i></button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="importBackup()" title="Yedekten Geri Yükle"><i class="fa-solid fa-upload"></i></button>
             <button class="btn btn-sm btn-outline-danger master-only" onclick="resetSystem()" title="Tüm Verileri Sıfırla"><i class="fa-solid fa-trash"></i></button>
         </div>
     </div>
@@ -444,7 +445,7 @@ const SESSION_KEY = 'rentacar_erp_session_v6';
 let currentUser = null;
 let cikanDonenRange = 'bugun';
 let pendingRezForKira = null;
-let showPasswordsInTable = true;
+let showPasswordsInTable = false;
 
 const nowDate = new Date();
 let calendarYear = nowDate.getFullYear();
@@ -646,7 +647,7 @@ function showToast(msg, type = 'success') {
 // ==========================================
 function activateSession(user) {
     currentUser = user;
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: user.id }));
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: user.id, exp: Date.now() + 30 * 24 * 60 * 60 * 1000 }));
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('activeUserDisplay').innerText = user.adSoyad || user.kullaniciAdi;
     document.getElementById('activeRoleDisplay').innerText = user.kademe;
@@ -656,10 +657,10 @@ function activateSession(user) {
 
 function verifyUserPassword(user, enteredPass) {
     if (typeof user.sifre === 'string') {
-        return user.sifre === enteredPass;
+        return user.sifre === enteredPass || user.sifre === String(enteredPass).trim();
     }
     // Eski hash kayıtları için geriye dönük kontrol (varsayılan 1234)
-    return enteredPass === '1234';
+    return false;
 }
 
 function handleLogin(e) {
@@ -669,7 +670,7 @@ function handleLogin(e) {
     const db = getDB();
 
     const found = db.kullanicilar.find(x =>
-        x.kullaniciAdi.toLowerCase() === u.toLowerCase() &&
+        String(x.kullaniciAdi || '').toLowerCase() === u.toLowerCase() &&
         verifyUserPassword(x, p) &&
         x.durum !== 'Pasif'
     );
@@ -686,8 +687,8 @@ function handleLogin(e) {
 function logout() {
     localStorage.removeItem(SESSION_KEY);
     currentUser = null;
-    document.getElementById('loginUser').value = 'master';
-    document.getElementById('loginPass').value = '1234';
+    document.getElementById('loginUser').value = '';
+    document.getElementById('loginPass').value = '';
     document.getElementById('login-screen').style.display = 'flex';
 }
 
@@ -2393,6 +2394,9 @@ function saveKira(e) {
         odemeTipi: fd.get('odemeTipi'),
         toplamTutar: Number(fd.get('toplamTutar')),
         notlar: fd.get('notlar'),
+        ekHizmetler: window.ekFromForm(e.target),
+        onOdeme: Number(fd.get('onOdeme') || 0),
+        rezId: window.__rezConvActive || '',
         kabisBildirildi: fd.get('kabisBildirildi') === 'on',
         faturaKesildi: fd.get('faturaKesildi') === 'on',
         personel: currentUser.kullaniciAdi,
@@ -2424,6 +2428,11 @@ function saveRezervasyon(e) {
         alisTarih: fd.get('cikisTarih'),
         iadeTarih: fd.get('donusTarih'),
         tutar: Number(fd.get('toplamTutar')),
+        tcNo: fd.get('tcNo') || (suruculer[0]?.tcNo || ''),
+        depozito: Number(fd.get('depozito') || 0),
+        onOdeme: Number(fd.get('onOdeme') || 0),
+        notlar: fd.get('notlar'),
+        ekHizmetler: window.ekFromForm(e.target),
         durum: 'Açık'
     });
     saveDB(db);
@@ -2435,9 +2444,10 @@ function convertRezToKira(rezId) {
     const db = getDB();
     const rez = db.rezervasyonlar.find(r => r.id === rezId);
     if (rez) {
-        rez.durum = 'Kiraya Dönüştü';
-        saveDB(db);
+        window.__rezConvId = rez.id;
+        window.__rezPre = { tcNo: rez.tcNo, depozito: rez.depozito, onOdeme: rez.onOdeme, notlar: rez.notlar, suruculer: rez.suruculer };
         pendingRezForKira = {
+            ekHizmetler: rez.ekHizmetler,
             aracId: rez.aracId,
             musteriAd: rez.musteriAd,
             telefon: rez.telefon,
@@ -2684,10 +2694,10 @@ if (savedSessionRaw) {
     try {
         const sess = JSON.parse(savedSessionRaw);
         const db = getDB();
-        const active = db.kullanicilar.find(u => u.id === sess.userId && u.durum !== 'Pasif');
+        const active = sess && sess.exp > Date.now() && db.kullanicilar.find(u => u.id === sess.userId && u.durum !== 'Pasif');
         if (active) {
             activateSession(active);
-        }
+        } else { localStorage.removeItem(SESSION_KEY); }
     } catch (e) {
         localStorage.removeItem(SESSION_KEY);
     }
@@ -2883,17 +2893,153 @@ window.loadPage=function(id,title,cat='Ana Sayfa',el=null){
 if(currentUser)loadPage('dashboard','Ana Sayfa / Kontrol Paneli');
 })();
 </script>
-</body>
-</html>
-```[cite: 1]
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Website</title>
-</head>
-<body>
-    <h1>Hello World!</h1>
-    <p>Start coding your amazing website here!</p>
+<script>
+// ===== EK: SÖZLEŞME YAZDIR + YEDEK GERİ YÜKLE =====
+window.yazdirKira=function(id){
+  const k=getDB().kiralar.find(x=>x.id===id); if(!k) return;
+  const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const TL=n=>Number(n||0).toLocaleString('tr-TR')+' ₺';
+  const sur=(k.suruculer||[]).map(x=>Object.values(x).filter(Boolean).join(' / ')).join('<br>');
+  const rows=[['Sözleşme No',k.sozlesmeNo],['Müşteri',k.musteriAd],['TC / Pasaport',k.tcNo],['Telefon',k.telefon],['Araç',k.aracLabel],['Plaka',k.plaka],
+   ['Çıkış',`${k.cikisTarih||''} ${k.cikisSaat||''} • ${k.cikisLokasyon||''}`],['Dönüş',`${k.donusTarih||''} ${k.donusSaat||''} • ${k.donusLokasyon||''}`],
+   ['Çıkış KM / Yakıt',`${k.cikisKm||0} km / ${k.cikisYakit||'-'}`],['KM Limiti',`${k.kmLimit||0} km/gün`],['Günlük Ücret',TL(k.gunlukUcret)],['Depozito',TL(k.depozito)],
+   ['Ödeme Tipi',k.odemeTipi],['Toplam Tutar',TL(k.toplamTutar)],['Ek Hizmetler',(k.ekHizmetler||[]).map(x=>`${x.ad} x${x.adet} = ${TL(x.tutar)}`).join(', ')],['Ön Ödeme',TL(k.onOdeme)],['Kalan',TL(Number(k.toplamTutar||0)-Number(k.onOdeme||0))],['Notlar',k.notlar]].map(r=>`<tr><th>${r[0]}</th><td>${E(r[1])}</td></tr>`).join('');
+  const w=window.open('','_blank'); if(!w){showToast('Açılır pencere engellendi, izin verin.','danger');return;}
+  w.document.write(`<html lang="tr"><head><meta charset="UTF-8"><title>${E(k.sozlesmeNo)}</title><style>body{font-family:Arial,sans-serif;margin:30px;font-size:13px}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px;text-align:left}th{width:30%;background:#eee}.imza{display:flex;justify-content:space-between;margin-top:60px}.imza div{width:40%;border-top:1px solid #000;text-align:center;padding-top:6px}</style></head><body><h2>ARAÇ KİRALAMA SÖZLEŞMESİ</h2><table>${rows}${sur?`<tr><th>Sürücüler</th><td>${sur}</td></tr>`:''}</table><p>Kiracı, aracı teslim aldığı durumda iade etmeyi; trafik cezaları, geçiş ücretleri ve kiralama süresince oluşan hasarlardan sorumlu olmayı kabul eder.</p><div class="imza"><div>Kiraya Veren</div><div>Kiracı</div></div></body></html>`);
+  w.document.close(); w.focus(); setTimeout(()=>w.print(),300);
+};
+const _rk=window.renderKiraTable;
+window.renderKiraTable=function(...a){return _rk(...a).replace(/<button class="btn btn-sm btn-outline-danger" onclick="deleteItem\('kiralar', '([^']+)'/g,(m,id)=>`<button class="btn btn-sm btn-outline-secondary me-1" title="Sözleşme Yazdır" onclick="yazdirKira('${id}')"><i class="fa-solid fa-print"></i></button>`+m);};
+window.importBackup=function(){
+  if(!isMasterUser(currentUser)){showToast('Yedek yüklemek için Master yetkisi gerekir.','danger');return;}
+  const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
+  i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();
+    r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.araclar)||!Array.isArray(d.kullanicilar))throw 0;
+      if(!confirm('Mevcut veriler yedekteki verilerle değiştirilsin mi?'))return;
+      localStorage.setItem(DB_KEY,JSON.stringify(d));showToast('Yedek yüklendi, sayfa yenileniyor...');setTimeout(()=>location.reload(),800);
+    }catch(e){showToast('Geçersiz yedek dosyası.','danger');}};r.readAsText(f);};
+  i.click();
+};
+</script>
+<script>
+// ===== EK MODÜLLER: GİRİŞ ONARIMI, HASAR, KARA LİSTE, EK HİZMET, GELİR/GİDER, ŞİFRE DEĞİŞTİR =====
+(function(){
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TL=n=>Number(n||0).toLocaleString('tr-TR')+' ₺';
+const uid=()=>Date.now().toString()+Math.random().toString(36).slice(2,5);
+const GID=['yeni_genel_gider','yeni_arac_gideri','yeni_sigorta_gideri','yeni_mtv_gideri','yeni_muayene_gideri','toplu_gider_girisi','yeni_personel_gideri'];
+// Giriş onarımı (bir kez): master / 1234 hesabını garantiler, eski kayıtlı şifreleri düzeltir
+(function(){const db=getDB();if((db.girisOnarimV||0)>=1)return;
+ let m=db.kullanicilar.find(u=>String(u.kullaniciAdi||'').toLowerCase()==='master');
+ if(!m){m={id:'1',adSoyad:'Master Yönetici',sube:'Merkez'};db.kullanicilar.unshift(m);}
+ Object.assign(m,{kullaniciAdi:'master',sifre:'1234',kademe:'Master',durum:'Aktif'});
+ db.kullanicilar.forEach(u=>{if(typeof u.sifre!=='string')u.sifre='1234';});
+ db.girisOnarimV=1;saveDB(db);})();
+const M={
+ ek_hasar:{k:'hasarlar',f:[['plaka','Plaka','arac'],['tarih','Tarih','date'],['tur','Hasar Türü','sel:Kaporta,Mekanik,Cam,Lastik,Trafik Kazası,Diğer'],['tutar','Tutar (₺)','num'],['sorumlu','Sorumlu / Müşteri','txt'],['durum','Durum','sel:Açık,Serviste,Kapandı'],['aciklama','Açıklama','area']]},
+ ek_kara:{k:'karaListe',f:[['ad','Ad Soyad','txt'],['tc','TC / Pasaport','txt'],['tel','Telefon','txt'],['neden','Neden','area']]},
+ ek_ek:{k:'ekHizmetler',f:[['ad','Hizmet Adı','txt'],['ucret','Ücret (₺)','num'],['tip','Ücret Türü','sel:Günlük,Tek Seferlik'],['aciklama','Açıklama','area']]}
+};
+const input=(f,db)=>{const[n,l,t]=f;let c;
+ if(t==='arac')c=`<select name="${n}" class="form-select" required><option value="">Seçin</option>${db.araclar.map(a=>`<option>${E(a.plaka)}</option>`).join('')}</select>`;
+ else if(t.startsWith('sel:'))c=`<select name="${n}" class="form-select">${t.slice(4).split(',').map(o=>`<option>${o}</option>`).join('')}</select>`;
+ else if(t==='area')c=`<textarea name="${n}" class="form-control" rows="2"></textarea>`;
+ else c=`<input name="${n}" class="form-control" type="${t==='date'?'date':t==='num'?'number':'text'}" ${t==='num'?'step="any" min="0"':''} ${t==='date'?`value="${getTodayStr()}"`:''} ${n==='ad'?'required':''}>`;
+ return `<div class="col-md-4"><label class="form-label small fw-bold">${l}</label>${c}</div>`;};
+window.ekRender=function(id){
+ const m=M[id],db=getDB(),L=db[m.k]||[],ws=document.getElementById('app-workspace');
+ ws.innerHTML=`<div class="card-panel mb-3"><form class="row g-2" onsubmit="ekKaydet(event,'${id}')">${m.f.map(f=>input(f,db)).join('')}<div class="col-12"><button class="btn btn-primary fw-bold"><i class="fa-solid fa-plus me-1"></i>Kaydet</button></div></form></div>
+ <div class="card-panel"><div class="table-responsive"><table class="table table-hover border"><thead><tr>${m.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.length?L.slice().reverse().map(r=>`<tr>${m.f.map(f=>`<td>${f[2]==='num'?TL(r[f[0]]):E(r[f[0]])}</td>`).join('')}<td><button class="btn btn-sm btn-outline-danger" onclick="ekSil('${id}','${r.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`).join(''):`<tr><td colspan="${m.f.length+1}" class="text-center text-muted py-4">Kayıt bulunmuyor.</td></tr>`}</tbody></table></div></div>`;
+};
+window.ekKaydet=function(e,id){e.preventDefault();const m=M[id],fd=new FormData(e.target),r={id:uid()};
+ m.f.forEach(f=>r[f[0]]=String(fd.get(f[0])||'').trim());const db=getDB();(db[m.k]=db[m.k]||[]).push(r);saveDB(db);showToast('Kaydedildi.');ekRender(id);};
+window.ekSil=function(id,rid){if(!confirm('Kayıt silinsin mi?'))return;const m=M[id],db=getDB();db[m.k]=(db[m.k]||[]).filter(x=>x.id!==rid);saveDB(db);ekRender(id);};
+const _lp2=window.loadPage;
+window.loadPage=function(id,title,cat='Ana Sayfa',el=null){
+ if(M[id]||id==='ek_finans'){
+  if(!currentUser)return;
+  document.getElementById('page-title').innerText=title;
+  document.getElementById('page-breadcrumb').innerText=`${cat} / ${title}`;
+  toggleMobileSidebar(false);
+  if(el){document.querySelectorAll('.submenu-item').forEach(i=>i.classList.remove('active'));el.classList.add('active');}
+  return id==='ek_finans'?ekFinans():ekRender(id);
+ }
+ return _lp2.call(this,id,title,cat,el);
+};
+window.sifreDegistir=function(){
+ const db=getDB(),u=db.kullanicilar.find(x=>x.id===currentUser.id);if(!u)return;
+ const o=prompt('Mevcut şifreniz:');if(o===null)return;
+ if(o!==u.sifre){showToast('Mevcut şifre yanlış.','danger');return;}
+ const n=prompt('Yeni şifre (en az 4 karakter):');if(n===null)return;
+ if(n.trim().length<4){showToast('Şifre en az 4 karakter olmalı.','danger');return;}
+ u.sifre=n.trim();saveDB(db);showToast('Şifre değiştirildi.');
+};
+// ---- Ek hizmetler formlara bağlanır; doğrulamalar + kara liste (kira ve rezervasyon) ----
+const tcOk=t=>{const d=t.split('').map(Number);if(d[0]===0)return false;const o=d[0]+d[2]+d[4]+d[6]+d[8],e=d[1]+d[3]+d[5]+d[7];return (((o*7-e)%10)+10)%10===d[9]&&d.slice(0,10).reduce((x,y)=>x+y,0)%10===d[10];};
+const exHtml=(db,pf,pre)=>{const L=db.ekHizmetler||[];if(!L.length)return '';const sel=(pre&&pre.ekHizmetler)||[];
+ return `<div class="border rounded p-3 mb-3 bg-light"><div class="fw-bold small mb-2"><i class="fa-solid fa-circle-plus text-primary me-1"></i>Ek Hizmetler (Ek Modüller'den gelir)</div><div class="row g-2">${L.map(x=>{const s=sel.find(y=>y.id===x.id);return `<div class="col-md-4"><div class="input-group input-group-sm"><div class="input-group-text"><input type="checkbox" name="ekh_${x.id}" ${s?'checked':''} onchange="calcDetailedTotal('${pf}')"></div><span class="form-control" style="height:auto">${E(x.ad)} <small class="text-muted">(${TL(x.ucret)}${x.tip==='Tek Seferlik'?' sabit':'/gün'})</small></span><input type="number" min="1" name="ekhq_${x.id}" value="${s?s.adet:1}" class="form-control" style="max-width:64px" oninput="calcDetailedTotal('${pf}')"></div></div>`;}).join('')}</div></div>`;};
+const _bf=window.buildDetailedRentalOrRezForm;
+window.buildDetailedRentalOrRezForm=function(mode,db,today,pre){const h=_bf.apply(this,arguments),x=exHtml(db,mode==='kira'?'kira':'rez',pre),i=h.lastIndexOf('<hr class="my-4">');return x&&i>-1?h.slice(0,i)+x+h.slice(i):h;};
+window.ekFromForm=function(form){const fd=new FormData(form),L=getDB().ekHizmetler||[],days=Math.max(1,Number(fd.get('gunSayisi')||1));
+ return L.filter(x=>fd.get('ekh_'+x.id)).map(x=>{const adet=Math.max(1,Number(fd.get('ekhq_'+x.id)||1)),u=Number(x.ucret||0);return{id:x.id,ad:x.ad,ucret:u,tip:x.tip||'Günlük',adet,gun:days,tutar:u*adet*(x.tip==='Tek Seferlik'?1:days)};});};
+const _cd=window.calcDetailedTotal;
+window.calcDetailedTotal=function(p){const a=document.getElementById(p+'_cikisTarih')?.value,b=document.getElementById(p+'_donusTarih')?.value;_cd(p);if(!a||!b)return;
+ const inp=document.getElementById(p+'_toplamTutar');if(!inp||!inp.form)return;inp.value=Number(inp.value||0)+window.ekFromForm(inp.form).reduce((t,x)=>t+x.tutar,0);};
+function ekKontrol(fd,db,mode,convId){
+ const bad=m=>{showToast(m,'danger');return false;},ok=m=>confirm(m);
+ const ad=String(fd.get('musteriAd')||'').trim(),tel=String(fd.get('telefon')||'').replace(/\D/g,''),a=fd.get('cikisTarih'),b=fd.get('donusTarih');
+ if(!ad)return bad('Müşteri adı zorunludur.');
+ if(tel.length<10)return bad('Geçerli bir telefon numarası girin (en az 10 hane).');
+ if(!a||!b||b<a)return bad('Dönüş tarihi çıkıştan önce olamaz.');
+ const sur=[1,2,3,4,5].map(i=>({ad:String(fd.get(`surucu_${i}_ad`)||'').trim(),tc:String(fd.get(`surucu_${i}_tc`)||'').trim(),eh:String(fd.get(`surucu_${i}_ehliyet`)||'').trim(),vt:fd.get(`surucu_${i}_verilis`)||''})).filter(x=>x.ad);
+ const tcs=[String(fd.get('tcNo')||'').trim(),...sur.map(x=>x.tc)].filter(Boolean);
+ for(const t of tcs)if(/^\d{11}$/.test(t)&&!tcOk(t))return bad('Geçersiz T.C. kimlik no: '+t);
+ if(mode==='kira'){
+  if(!sur.length||!sur[0].eh)return bad('Ana sürücü için ehliyet numarası zorunludur.');
+  for(const x of sur)if(x.vt&&(new Date(a)-new Date(x.vt))/864e5<365&&!ok(x.ad+': ehliyet 1 yıldan yeni. Devam edilsin mi?'))return false;
+ }
+ const kl=(db.karaListe||[]).find(x=>(x.tc&&tcs.includes(String(x.tc).trim()))||(x.tel&&tel&&String(x.tel).replace(/\D/g,'')===tel)||[ad,...sur.map(s=>s.ad)].some(n=>n.toLowerCase()===String(x.ad||'').trim().toLowerCase()));
+ if(kl&&!ok('⚠ KARA LİSTE UYARISI\n'+kl.ad+' kara listede.\nNeden: '+(kl.neden||'-')+'\n\nYine de devam edilsin mi?'))return false;
+ const id=fd.get('aracId'),ar=db.araclar.find(x=>x.id===id);
+ if(ar){
+  if(mode==='kira'&&ar.durum!=='Boş')return bad('Seçilen araç şu an boşta değil.');
+  const ov=(s,e)=>s<b&&a<e;
+  const rr=db.rezervasyonlar.find(r=>r.aracId===id&&r.durum==='Açık'&&r.id!==convId&&ov(r.alisTarih,r.iadeTarih));
+  if(rr&&!ok(ar.plaka+' bu tarihlerde '+rr.rezNo+' ('+rr.musteriAd+') rezervasyonunda. Yine de devam edilsin mi?'))return false;
+  const rk=mode==='rez'&&db.kiralar.find(k=>k.aracId===id&&k.durum==='Açık'&&ov(k.cikisTarih,k.donusTarih));
+  if(rk&&!ok(ar.plaka+' bu tarihlerde kirada ('+rk.musteriAd+'). Yine de devam edilsin mi?'))return false;
+ }
+ return true;
+}
+const _sk3=window.saveKira;
+window.saveKira=function(e){const fd=new FormData(e.target),db=getDB();if(!ekKontrol(fd,db,'kira',window.__rezConvActive)){e.preventDefault();return;}
+ const n=db.kiralar.length,cid=window.__rezConvActive;_sk3.apply(this,arguments);const d2=getDB();
+ if(d2.kiralar.length>n&&cid){const r=d2.rezervasyonlar.find(x=>x.id===cid);if(r){r.durum='Kiraya Dönüştü';d2.kiralar[d2.kiralar.length-1].rezNo=r.rezNo;saveDB(d2);}window.__rezConvActive=null;}};
+const _sr=window.saveRezervasyon;
+window.saveRezervasyon=function(e){const fd=new FormData(e.target);if(!ekKontrol(fd,getDB(),'rez',null)){e.preventDefault();return;}return _sr.apply(this,arguments);};
+const _lp3=window.loadPage;
+window.loadPage=function(id){const r=_lp3.apply(this,arguments);
+ if(id==='yeni_kira'){window.__rezConvActive=window.__rezConvId||null;const P=window.__rezPre;window.__rezConvId=null;window.__rezPre=null;
+  if(P){const set=(n,v)=>{const f=document.querySelector('#app-workspace [name="'+n+'"]');if(f&&v)f.value=v;};
+   ['tcNo','depozito','onOdeme','notlar'].forEach(n=>set(n,P[n]));
+   (P.suruculer||[]).forEach((s,i)=>{const k=i+1;set('surucu_'+k+'_ad',s.adSoyad);set('surucu_'+k+'_tc',s.tcNo);set('surucu_'+k+'_ehliyet',s.ehliyetNo);set('surucu_'+k+'_verilis',s.verilisTarih);set('surucu_'+k+'_tel',s.telefon);});}}
+ return r;};
+window.ekFinans=function(ay){
+ const db=getDB(),ws=document.getElementById('app-workspace');ay=typeof ay==='string'?ay:getTodayStr().slice(0,7);
+ const inP=d=>!ay||String(d||'').startsWith(ay),num=x=>Number(x||0),S=(l,f)=>l.filter(f).reduce((t,x)=>t+num(x.tutar),0);
+ const exT=k=>(k.ekHizmetler||[]).reduce((t,x)=>t+num(x.tutar),0),K=db.kiralar.filter(k=>inP(k.cikisTarih));
+ const kira=K.reduce((t,k)=>t+num(k.toplamTutar)-exT(k),0),ek=K.reduce((t,k)=>t+exT(k),0);
+ const gid=S(db.digerIslemler,x=>GID.includes(x.modul)&&inP(x.tarih)),srv=S(db.servisler||[],x=>inP(x.tarih)),hsr=S(db.hasarlar||[],x=>inP(x.tarih));
+ const gelir=kira+ek,gider=gid+srv+hsr,net=gelir-gider,dep=K.filter(k=>k.durum==='Açık').reduce((t,k)=>t+num(k.depozito),0);
+ const row=(n,v,c)=>`<tr><td>${n}</td><td class="text-end ${c||''}">${TL(v)}</td></tr>`;
+ ws.innerHTML=`<div class="card-panel mb-3"><div class="d-flex gap-2 align-items-center mb-3 flex-wrap"><label class="small fw-bold">Dönem:</label><input type="month" class="form-control form-control-sm" style="max-width:180px" value="${ay}" onchange="ekFinans(this.value)"><button class="btn btn-sm btn-outline-dark" onclick="ekFinans('')">Tümü</button><small class="text-muted">Kira geliri sözleşme çıkış tarihine göre sayılır.</small></div>
+ <table class="table border mb-0"><tbody>${row('Kira Bedeli (kapanış ek ücretleri dahil)',kira)}${row('Ek Hizmet Geliri',ek)}${row('<b>TOPLAM GELİR</b>',gelir,'fw-bold')}${row('Gider İşlemleri',gid)}${row('Servis & Bakım',srv)}${row('Hasar Maliyeti',hsr)}${row('<b>TOPLAM GİDER</b>',gider,'fw-bold')}${row('<b>NET (Gelir − Gider)</b>',net,net<0?'fw-bold text-danger':'fw-bold text-success')}</tbody></table>
+ <small class="text-muted d-block mt-2">Açık sözleşmelerde tutulan depozito: ${TL(dep)} (gelir sayılmaz). Aynı masrafı hem Servis hem Hasar'a girdiysen iki kez sayılır.</small></div>
+ <div class="card-panel"><h6 class="fw-bold">Kira Sözleşmeleri (${K.length})</h6><div class="table-responsive"><table class="table table-sm table-hover border"><thead><tr><th>Sözleşme</th><th>Müşteri</th><th>Plaka</th><th>Çıkış</th><th>Dönüş</th><th>Durum</th><th class="text-end">Kira</th><th class="text-end">Ek Hizmet</th><th class="text-end">Toplam</th></tr></thead><tbody>${K.length?K.slice().sort((x,y)=>String(y.cikisTarih).localeCompare(String(x.cikisTarih))).map(k=>`<tr><td>${E(k.sozlesmeNo)}</td><td>${E(k.musteriAd)}</td><td>${E(k.plaka)}</td><td>${E(k.cikisTarih)}</td><td>${E(k.gercekDonusTarih||k.donusTarih)}</td><td>${E(k.durum)}</td><td class="text-end">${TL(num(k.toplamTutar)-exT(k))}</td><td class="text-end">${TL(exT(k))}</td><td class="text-end fw-bold">${TL(k.toplamTutar)}</td></tr>`).join(''):'<tr><td colspan="9" class="text-center text-muted py-3">Bu dönemde sözleşme yok.</td></tr>'}</tbody></table></div></div>`;
+};
+menuTree.push({title:'Ek Modüller',icon:'fa-puzzle-piece',items:[{id:'ek_hasar',label:'Hasar & Kaza Kayıtları'},{id:'ek_kara',label:'Kara Liste'},{id:'ek_ek',label:'Ek Hizmetler (Koltuk, Ek Sürücü vb.)'},{id:'ek_finans',label:'Gelir / Gider Özeti'}]});
+renderSidebar();
+})();
+</script>
 </body>
 </html>
