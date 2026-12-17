@@ -369,7 +369,6 @@
         <a class="submenu-item rounded ps-3" onclick="loadPage('arac_calisma_takvimi', 'Araç Çalışma Takvimi', 'Araçlar', this)">
             <i class="fa-solid fa-calendar-week me-2 text-warning"></i> Araç Çalışma Takvimi
         </a>
-        <a class="submenu-item rounded ps-3" onclick="openSearch()"><i class="fa-solid fa-magnifying-glass me-2 text-info"></i> Genel Arama</a>
         <a class="submenu-item rounded ps-3" onclick="openAI()"><i class="fa-solid fa-robot me-2" style="color:#a78bfa"></i> Yapay Zeka Asistanı</a>
     </div>
     <div id="sidebar-menu-container"></div>
@@ -393,7 +392,6 @@
             <button class="btn btn-sm btn-primary" onclick="loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira')"><i class="fa-solid fa-file-signature me-1"></i> Yeni Kira</button>
             <button class="btn btn-sm btn-success" onclick="loadPage('yeni_rezervasyon', 'Yeni Rezervasyon', 'Rezervasyon')"><i class="fa-solid fa-calendar-plus me-1"></i> Yeni Rez.</button>
             <button class="btn btn-sm btn-outline-primary" onclick="loadPage('tum_araclar', 'Tüm Araçlar & Filo Arama', 'Araçlar')"><i class="fa-solid fa-car me-1"></i> Araçlar</button>
-            <button class="btn btn-sm btn-outline-dark fw-semibold" onclick="openSearch()" title="Genel arama (Ctrl+K)"><i class="fa-solid fa-magnifying-glass me-1"></i> Ara</button>
             <button class="btn btn-sm fw-semibold text-white" style="background:#7c3aed" onclick="openAI()"><i class="fa-solid fa-robot me-1"></i> Yapay Zeka</button>
             <button class="btn btn-sm btn-outline-secondary" onclick="exportBackup()" title="Verileri Yedekle"><i class="fa-solid fa-download"></i></button>
             <button class="btn btn-sm btn-outline-secondary" onclick="importBackup()" title="Yedekten Geri Yükle"><i class="fa-solid fa-upload"></i></button>
@@ -686,11 +684,14 @@ function activateSession(user) {
     loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
 }
 
+function normUser(s) {
+    return String(s == null ? '' : s).normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase()
+        .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/\s+/g, '');
+}
+function normPass(s) { return String(s == null ? '' : s).normalize('NFC').trim(); }
+
 function verifyUserPassword(user, enteredPass) {
-    if (typeof user.sifre === 'string') {
-        return user.sifre === enteredPass || user.sifre === String(enteredPass).trim();
-    }
-    return false;
+    return typeof user.sifre === 'string' && normPass(user.sifre) === normPass(enteredPass);
 }
 
 function handleLogin(e) {
@@ -700,7 +701,7 @@ function handleLogin(e) {
     const db = getDB();
 
     const found = db.kullanicilar.find(x =>
-        String(x.kullaniciAdi || '').toLowerCase() === u.toLowerCase() &&
+        normUser(x.kullaniciAdi) === normUser(u) &&
         verifyUserPassword(x, p) &&
         x.durum !== 'Pasif'
     );
@@ -710,7 +711,12 @@ function handleLogin(e) {
         activateSession(found);
         showToast(`Giriş yapıldı: ${found.kullaniciAdi}`);
     } else {
-        document.getElementById('loginError').classList.remove('d-none');
+        const err = document.getElementById('loginError');
+        const kayitli = db.kullanicilar.some(x => normUser(x.kullaniciAdi) === normUser(u));
+        err.textContent = kayitli
+            ? 'Şifre hatalı.'
+            : 'Bu kullanıcı adı bu cihazda kayıtlı değil. Kullanıcılar şu an yalnızca eklendikleri cihazda saklanır.';
+        err.classList.remove('d-none');
     }
 }
 
@@ -1831,8 +1837,8 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
             <form onsubmit="saveKullanici(event)">
                 <div class="row g-3">
                     <div class="col-md-3"><label class="form-label small fw-bold">Ad Soyad *</label><input type="text" name="adSoyad" class="form-control" placeholder="Örn: Ahmet Yılmaz" required></div>
-                    <div class="col-md-2"><label class="form-label small fw-bold">Kullanıcı Adı *</label><input type="text" name="kullaniciAdi" class="form-control" placeholder="ahmet" required></div>
-                    <div class="col-md-2"><label class="form-label small fw-bold">Şifre *</label><input type="text" name="sifre" class="form-control" placeholder="Şifre girin" required></div>
+                    <div class="col-md-2"><label class="form-label small fw-bold">Kullanıcı Adı *</label><input type="text" name="kullaniciAdi" class="form-control" placeholder="ahmet" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required></div>
+                    <div class="col-md-2"><label class="form-label small fw-bold">Şifre *</label><input type="text" name="sifre" class="form-control" placeholder="Şifre girin" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required></div>
                     <div class="col-md-3">
                         <label class="form-label small fw-bold">Kademe / Yetki *</label>
                         <select name="kademe" class="form-select" required>
@@ -2608,7 +2614,7 @@ function saveKullanici(e) {
     const db = getDB();
     const adSoyad = String(fd.get('adSoyad') || '').trim();
     const kAdi = String(fd.get('kullaniciAdi') || '').trim();
-    const sifre = String(fd.get('sifre') || '');
+    const sifre = normPass(fd.get('sifre'));
     const kademe = String(fd.get('kademe') || 'Kiralama Personeli').trim();
     const sube = String(fd.get('sube') || 'Merkez').trim() || 'Merkez';
 
@@ -2616,7 +2622,7 @@ function saveKullanici(e) {
         showToast('Lütfen ad soyad, kullanıcı adı ve şifre alanlarını doldurun.', 'danger');
         return;
     }
-    if (db.kullanicilar.some(u => u.kullaniciAdi.toLowerCase() === kAdi.toLowerCase())) {
+    if (db.kullanicilar.some(u => normUser(u.kullaniciAdi) === normUser(kAdi))) {
         showToast('Bu kullanıcı adı zaten kayıtlı.', 'danger');
         return;
     }
@@ -2968,7 +2974,7 @@ window.loadPage=function(id,title,cat='Ana Sayfa',el=null){
 window.sifreDegistir=function(){
  const db=getDB(),u=db.kullanicilar.find(x=>x.id===currentUser.id);if(!u)return;
  const o=prompt('Mevcut şifreniz:');if(o===null)return;
- if(o!==u.sifre){showToast('Mevcut şifre yanlış.','danger');return;}
+ if(normPass(o)!==normPass(u.sifre)){showToast('Mevcut şifre yanlış.','danger');return;}
  const n=prompt('Yeni şifre (en az 4 karakter):');if(n===null)return;
  if(n.trim().length<4){showToast('Şifre en az 4 karakter olmalı.','danger');return;}
  u.sifre=n.trim();saveDB(db);showToast('Şifre değiştirildi.');
