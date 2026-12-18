@@ -1828,7 +1828,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
 
     // --- KULLANICILAR & YETKİLER ---
     if (pageId === 'kullanicilar_yetkiler' || pageId === 'program_kullanicilari' || pageId === 'yetki_gruplari') {
-        const master = isMasterUser(currentUser);
+        const master = canManageUsers(currentUser);
         ws.innerHTML = `
         ${renderBackHomeBar()}
         ${!master ? `<div class="alert alert-danger">Kullanıcı ekleme, silme ve şifre görüntüleme yetkisi yalnızca <b>Master</b> kademesine aittir.</div>` : `
@@ -1851,7 +1851,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                     </div>
                     <div class="col-md-2"><label class="form-label small fw-bold">Şube</label><input type="text" name="sube" class="form-control" value="Merkez"></div>
                 </div>
-                <div class="mt-3"><button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-user-plus me-1"></i> Kullanıcıyı Kaydet</button></div>
+                <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="yonetici" id="yonChk"><label class="form-check-label small" for="yonChk">Kullanıcılar &amp; Yetkiler bölümünü yönetebilir</label></div><div class="mt-3"><button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-user-plus me-1"></i> Kullanıcıyı Kaydet</button></div>
             </form>
         </div>`}
 
@@ -1869,7 +1869,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                     <tbody>
                         ${db.kullanicilar.map(u => {
                             const sifreMetni = master
-                                ? (showPasswordsInTable ? (u.sifre || '1234') : '••••••••')
+                                ? '••••••••'
                                 : '••••••••';
                             return `
                             <tr>
@@ -1879,7 +1879,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                                 <td><span class="badge ${u.kademe === 'Master' ? 'bg-danger' : 'bg-info text-dark'}">${u.kademe}</span></td>
                                 <td>${u.sube || 'Merkez'}</td>
                                 <td>
-                                    ${master && u.kullaniciAdi !== 'master' && u.id !== currentUser.id ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kullanicilar', '${u.id}', 'kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler')"><i class="fa-solid fa-trash"></i></button>` : '<span class="text-muted small">-</span>'}
+                                    ${master && u.kullaniciAdi !== 'admin' && u.id !== currentUser.id ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kullanicilar', '${u.id}', 'kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler')"><i class="fa-solid fa-trash"></i></button>` : '<span class="text-muted small">-</span>'}
                                 </td>
                             </tr>`;
                         }).join('')}
@@ -2743,19 +2743,171 @@ function resetSystem() {
 }
 
 renderSidebar();
-const savedSessionRaw = localStorage.getItem(SESSION_KEY);
-if (savedSessionRaw) {
-    try {
-        const sess = JSON.parse(savedSessionRaw);
-        const db = getDB();
-        const active = sess && sess.exp > Date.now() && db.kullanicilar.find(u => u.id === sess.userId && u.durum !== 'Pasif');
-        if (active) {
-            activateSession(active);
-        } else { localStorage.removeItem(SESSION_KEY); }
-    } catch (e) {
-        localStorage.removeItem(SESSION_KEY);
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ===== BULUT KATMANI (Firebase) =====
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDHf-IVgILZTYy_oZI6qOzmgulj8slC49A",
+  authDomain: "rent-a-car-erp.firebaseapp.com",
+  projectId: "rent-a-car-erp",
+  storageBucket: "rent-a-car-erp.firebasestorage.app",
+  messagingSenderId: "282343794459",
+  appId: "1:282343794459:web:23107f052db4bf99a4d5be"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const fAuth = firebase.auth(), fs = firebase.firestore();
+const fbMail = u => normUser(u) + '@maslan.app';
+const fbPass = p => { p = normPass(p); return p.length < 8 ? p + '#Maslan26' : p; };
+const canManageUsers = u => !!u && u.yonetici === true;
+const DEF = createDefaultDB();
+let CACHE = null, MAPS = {}, BASE = {}, ME = null, ready = false, unsubs = [], lastLP = null, dirty = false, pending = null;
+const cl = o => JSON.parse(JSON.stringify(o));
+const init = () => { const c = cl(DEF); c.kullanicilar = []; return c; };
+
+function fill(d) { Object.keys(DEF).forEach(k => { if (Array.isArray(DEF[k]) && !Array.isArray(d[k])) d[k] = []; }); return d; }
+window.getDB = function () { return fill(CACHE ? cl(CACHE) : cl(DEF)); };
+window.saveDB = function (db) {
+  if (!ready) return;
+  db = cl(db);
+  Object.keys(db).forEach(k => Array.isArray(db[k]) && db[k].forEach(r => { if (!r.id) r.id = uid2(); }));
+  CACHE = db; push(db);
+};
+const uid2 = () => Date.now().toString() + Math.random().toString(36).slice(2, 5);
+const refOf = (t, id) => t === 'kullanicilar' ? fs.collection('profil').doc(id) : fs.collection('kayit').doc(t + '__' + id);
+const payOf = (t, r, i) => t === 'kullanicilar'
+  ? { kullaniciAdi: r.kullaniciAdi, adSoyad: r.adSoyad || '', kademe: r.kademe || 'Master', sube: r.sube || 'Merkez', durum: r.durum || 'Aktif', aktif: r.durum !== 'Pasif', yonetici: !!r.yonetici }
+  : { t, o: i, d: JSON.stringify(r) };
+
+async function push(db) {
+  const ops = [];
+  Object.keys(db).forEach(k => {
+    if (Array.isArray(db[k])) {
+      if (k === 'kullanicilar' && !canManageUsers(ME)) return;
+      const b = BASE[k] = BASE[k] || {}, seen = {};
+      db[k].forEach((r, i) => { seen[r.id] = 1; const s = JSON.stringify(r); if (b[r.id] !== s) { b[r.id] = s; ops.push(['set', refOf(k, r.id), payOf(k, r, i)]); } });
+      Object.keys(b).forEach(id => { if (!seen[id]) { delete b[id]; ops.push(['del', refOf(k, id)]); } });
     }
+  });
+  const meta = {}; Object.keys(db).forEach(k => { if (!Array.isArray(db[k])) meta[k] = db[k]; });
+  const ms = JSON.stringify(meta);
+  if (BASE.__meta !== ms) { BASE.__meta = ms; ops.push(['set', fs.collection('meta').doc('ayar'), { d: ms }]); }
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = fs.batch(); ops.slice(i, i + 400).forEach(o => o[0] === 'set' ? b.set(o[1], o[2]) : b.delete(o[1]));
+    try { await b.commit(); } catch (e) { showToast('Kaydedilemedi: ' + (e.code || e.message), 'danger'); }
+  }
 }
+
+function rebuild(t) {
+  const m = MAPS[t] || {};
+  CACHE[t] = Object.values(m).sort((a, b) => (a.o || 0) - (b.o || 0)).map(x => x.r);
+}
+function remote(t, id, rec, o, removed) {
+  const m = (MAPS[t] = MAPS[t] || {});
+  const b = BASE[t] = BASE[t] || {};
+  if (removed) { delete m[id]; delete b[id]; } else { m[id] = { r: rec, o }; b[id] = JSON.stringify(rec); }
+}
+function afterRemote() {
+  if (!ready) return;
+  if (!dirty && !document.querySelector('#app-workspace form') && lastLP) { try { window.loadPage(...lastLP); } catch (e) {} }
+  else showBanner();
+}
+function showBanner() {
+  let b = document.getElementById('syncBanner');
+  if (!b) { b = document.createElement('button'); b.id = 'syncBanner'; b.className = 'btn btn-warning btn-sm fw-bold';
+    b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:9000;box-shadow:0 4px 12px rgba(0,0,0,.3)';
+    b.innerHTML = '<i class="fa-solid fa-rotate me-1"></i>Başka bir kullanıcı veri girdi — yenile';
+    b.onclick = () => { b.remove(); dirty = false; if (lastLP) window.loadPage(...lastLP); }; document.body.appendChild(b); }
+}
+
+function attach() {
+  const first = { k: false, m: false, p: !canManageUsers(ME) };
+  const tryReady = () => { if (first.k && first.m && first.p && !ready) finish(); };
+  unsubs.push(fs.collection('kayit').onSnapshot(s => {
+    CACHE = CACHE || init(); const ch = new Set();
+    s.docChanges().forEach(c => { const x = c.doc.data(); ch.add(x.t); remote(x.t, c.doc.id.slice(x.t.length + 2), c.type === 'removed' ? null : JSON.parse(x.d), x.o, c.type === 'removed'); });
+    const own = s.docChanges().every(c => c.doc.metadata.hasPendingWrites);
+    ch.forEach(rebuild); first.k = true; ready ? (own || afterRemote()) : tryReady();
+  }, e => showToast('Bağlantı hatası: ' + e.code, 'danger')));
+  unsubs.push(fs.collection('meta').doc('ayar').onSnapshot(s => {
+    CACHE = CACHE || init();
+    if (s.exists) { const m = JSON.parse(s.data().d); Object.assign(CACHE, m); BASE.__meta = s.data().d; }
+    first.m = true; ready ? afterRemote() : tryReady();
+  }));
+  const prof = d => ({ id: d.id, ...d.data() });
+  if (canManageUsers(ME)) unsubs.push(fs.collection('profil').onSnapshot(s => {
+    CACHE = CACHE || init(); CACHE.kullanicilar = s.docs.map(prof); first.p = true;
+    BASE.kullanicilar = {}; CACHE.kullanicilar.forEach(u => BASE.kullanicilar[u.id] = JSON.stringify(u));
+    ready ? afterRemote() : tryReady();
+  }));
+}
+async function finish() {
+  CACHE = fill(CACHE); CACHE.kullanicilar = canManageUsers(ME) ? (CACHE.kullanicilar || [ME]) : [ME];
+  if (!Object.keys(MAPS).length) {
+    ready = true; if (canManageUsers(ME)) await push(CACHE);
+  }
+  ready = true;
+  document.getElementById('loginBtnBusy')?.remove();
+  activateSession(ME);
+}
+fAuth.onAuthStateChanged(async u => {
+  unsubs.forEach(f => f()); unsubs = []; ready = false; CACHE = null; BASE = {}; MAPS = {};
+  if (!u) { currentUser = null; document.getElementById('login-screen').style.display = 'flex'; return; }
+  try {
+    const d = await fs.collection('profil').doc(u.uid).get();
+    if (!d.exists || d.data().aktif !== true) throw { code: 'yetkisiz' };
+    ME = { id: u.uid, ...d.data() }; attach();
+  } catch (e) { fAuth.signOut(); const er = document.getElementById('loginError'); er.textContent = 'Bu hesabın panele erişim yetkisi yok.'; er.classList.remove('d-none'); }
+});
+
+window.handleLogin = async function (e) {
+  e.preventDefault();
+  const er = document.getElementById('loginError'); er.classList.add('d-none');
+  try { await fAuth.signInWithEmailAndPassword(fbMail(document.getElementById('loginUser').value.trim()), fbPass(document.getElementById('loginPass').value)); }
+  catch (x) { er.textContent = x.code === 'auth/too-many-requests' ? 'Çok fazla deneme. Biraz bekleyin.' : 'Kullanıcı adı veya şifre hatalı.'; er.classList.remove('d-none'); }
+};
+window.logout = function () { fAuth.signOut(); document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; };
+window.applyRolePermissions = function () {
+  const yon = canManageUsers(currentUser);
+  document.querySelectorAll('.master-only').forEach(el => el.style.display = yon ? '' : 'none');
+  document.querySelectorAll('[onclick*="kullanicilar_yetkiler"],[onclick*="program_kullanicilari"],[onclick*="yetki_gruplari"]').forEach(el => { if (!yon) el.style.display = 'none'; });
+};
+window.saveKullanici = async function (e) {
+  e.preventDefault(); if (!canManageUsers(currentUser)) return;
+  const fd = new FormData(e.target), ad = String(fd.get('kullaniciAdi') || '').trim(), sf = normPass(fd.get('sifre'));
+  if (sf.length < 4) { showToast('Şifre en az 4 karakter olmalı.', 'danger'); return; }
+  const sec = firebase.apps.find(a => a.name === 'sec') || firebase.initializeApp(FIREBASE_CONFIG, 'sec');
+  try {
+    const c = await sec.auth().createUserWithEmailAndPassword(fbMail(ad), fbPass(sf)); await sec.auth().signOut();
+    await fs.collection('profil').doc(c.user.uid).set({ kullaniciAdi: ad, adSoyad: String(fd.get('adSoyad') || '').trim(), kademe: String(fd.get('kademe')), sube: String(fd.get('sube') || 'Merkez'), durum: 'Aktif', aktif: true, yonetici: !!fd.get('yonetici') });
+    showToast(ad + ' eklendi.'); loadPage('kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler', 'Kullanıcılar & Yetkiler');
+  } catch (x) { showToast(x.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı zaten kayıtlı.' : 'Eklenemedi: ' + (x.code || x.message), 'danger'); }
+};
+const SIF_FN = async function () {
+  const o = prompt('Mevcut şifreniz:'); if (o === null) return;
+  const n = prompt('Yeni şifre (en az 4 karakter):'); if (n === null) return;
+  if (n.trim().length < 4) { showToast('Şifre en az 4 karakter olmalı.', 'danger'); return; }
+  try { const u = fAuth.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, fbPass(o))); await u.updatePassword(fbPass(n)); showToast('Şifre değiştirildi.'); }
+  catch (x) { showToast('Şifre değiştirilemedi (mevcut şifre yanlış olabilir).', 'danger'); }
+};
+window.resetSystem = function () { showToast('Bulut modunda toplu sıfırlama kapalıdır.', 'warning'); };
+window.exportBackup = function () {
+  const d = getDB(); delete d.kullanicilar;
+  const a = document.createElement('a'); a.href = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(d));
+  a.download = 'rentacar_yedek_' + getTodayStr() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+};
+const IMP_FN = function () {
+  if (!canManageUsers(currentUser)) { showToast('Yedek yüklemek için yönetici yetkisi gerekir.', 'danger'); return; }
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.json';
+  i.onchange = () => { const r = new FileReader(); r.onload = () => { try {
+    const d = JSON.parse(r.result); if (!Array.isArray(d.araclar)) throw 0;
+    if (!confirm('Mevcut veriler yedekteki verilerle değiştirilsin mi?')) return;
+    d.kullanicilar = getDB().kullanicilar; saveDB(fill(d)); showToast('Yedek yüklendi.'); loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
+  } catch (e) { showToast('Geçersiz yedek dosyası.', 'danger'); } }; r.readAsText(i.files[0]); }; i.click();
+};
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#app-workspace')) dirty = true; }, true);
 </script>
 
 <script>
@@ -2934,7 +3086,7 @@ const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const TL=n=>Number(n||0).toLocaleString('tr-TR')+' ₺';
 const uid=()=>Date.now().toString()+Math.random().toString(36).slice(2,5);
 const GID=['yeni_genel_gider','yeni_arac_gideri','yeni_sigorta_gideri','yeni_mtv_gideri','yeni_muayene_gideri','toplu_gider_girisi','yeni_personel_gideri'];
-(function(){const db=getDB();if((db.girisOnarimV||0)>=1)return;
+(function(){return;const db=getDB();if(0)return;
  let m=db.kullanicilar.find(u=>String(u.kullaniciAdi||'').toLowerCase()==='master');
  if(!m){m={id:'1',adSoyad:'Master Yönetici',sube:'Merkez'};db.kullanicilar.unshift(m);}
  Object.assign(m,{kullaniciAdi:'master',sifre:'1234',kademe:'Master',durum:'Aktif'});
@@ -4223,5 +4375,10 @@ window.yazdirKira=function(id){
 };
 })();
 </script>
+<script>
+(function(){const f=window.loadPage;window.loadPage=function(){lastLP=[].slice.call(arguments);dirty=false;document.getElementById('syncBanner')?.remove();return f.apply(this,arguments);};})();
+window.sifreDegistir=SIF_FN;window.importBackup=IMP_FN;
+</script>
+
 </body>
 </html>
