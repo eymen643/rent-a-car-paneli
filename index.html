@@ -2850,29 +2850,115 @@ function attach() {
 async function finish() {
   CACHE = fill(CACHE); CACHE.kullanicilar = canManageUsers(ME) ? (CACHE.kullanicilar || [ME]) : [ME];
   if (!Object.keys(MAPS).length) {
+    // Bulut boş; bu cihazda kayıtlı veri varsa buluta taşı (veri kaybını önler)
+    try {
+      const loc = LOCAL_GETDB();
+      const hasLoc = ['kiralar', 'rezervasyonlar', 'cariler', 'sigortalar', 'servisler', 'giderler', 'digerIslemler', 'lastikler', 'filo', 'personeller', 'tarifeler', 'tarifeDonemleri'].some(k => Array.isArray(loc[k]) && loc[k].length)
+        || (Array.isArray(loc.araclar) && loc.araclar.some(a => a.km || a.gunlukFiyat || a.durum !== 'Boş'));
+      if (hasLoc) { Object.keys(loc).forEach(k => { if (Array.isArray(loc[k]) && k !== 'kullanicilar') CACHE[k] = loc[k]; }); showToast('Bu cihazdaki veriler buluta aktarılıyor...', 'info'); }
+    } catch (e) {}
     ready = true; if (canManageUsers(ME)) await push(CACHE);
   }
   ready = true;
   document.getElementById('loginBtnBusy')?.remove();
   activateSession(ME);
 }
+// ---- Yerel yedekler (bulut çalışmazsa kullanılır) ----
+const LOCAL_GETDB = window.getDB, LOCAL_SAVEDB = window.saveDB, LOCAL_APPLY = window.applyRolePermissions,
+      LOCAL_SIFRE = window.sifreDegistir, LOCAL_LOGOUT = window.logout, LOCAL_SAVEKUL = window.saveKullanici,
+      LOCAL_IMPORT = window.importBackup, LOCAL_RESET = window.resetSystem;
+let LOCAL_MODE = false;
+const CLOUD_DOWN = /^(auth\/(invalid-api-key|api-key-not-valid\.?|network-request-failed|operation-not-allowed|unauthorized-domain|configuration-not-found|app-not-deleted|internal-error|quota-exceeded|web-storage-unsupported)|(unavailable|permission-denied|failed-precondition|resource-exhausted|internal|deadline-exceeded))$/;
+const INVALID_LOGIN = /^auth\/(invalid-login-credentials|invalid-credential|user-not-found|wrong-password)$/;
+function enterLocalMode(reason) {
+  if (LOCAL_MODE) return; LOCAL_MODE = true; ready = false; CACHE = null; ME = null;
+  window.getDB = LOCAL_GETDB; window.saveDB = LOCAL_SAVEDB;
+  window.applyRolePermissions = LOCAL_APPLY; window.sifreDegistir = LOCAL_SIFRE;
+  window.logout = LOCAL_LOGOUT; window.saveKullanici = LOCAL_SAVEKUL;
+  window.importBackup = LOCAL_IMPORT; window.resetSystem = LOCAL_RESET;
+  try { localStorage.setItem('rentacar_local_mode', String(Date.now())); } catch (e0) {}
+  let b = document.getElementById('localModeBadge');
+  if (!b) { b = document.createElement('button'); b.id = 'localModeBadge'; b.type = 'button'; b.className = 'badge bg-warning text-dark border-0'; b.style.cssText = 'font-size:0.66rem;margin-left:4px'; b.title = 'Bulut veritabanına erişilemiyor; veriler bu cihazda saklanıyor. Tıklayınca buluta yeniden bağlanmayı dener.'; b.textContent = 'Yerel Mod'; b.onclick = () => { localStorage.removeItem('rentacar_local_mode'); location.reload(); }; document.getElementById('activeRoleDisplay').after(b); }
+  try { fAuth.signOut(); } catch (e) {}
+  console.warn('Bulut modu kapalı, yerel moda geçildi:', reason);
+}
+function loginErr(msg) { const er = document.getElementById('loginError'); er.textContent = msg; er.classList.remove('d-none'); }
+
 fAuth.onAuthStateChanged(async u => {
-  unsubs.forEach(f => f()); unsubs = []; ready = false; CACHE = null; BASE = {}; MAPS = {};
+  unsubs.forEach(f => f()); unsubs = []; ready = false; CACHE = null; BASE = {}; MAPS = {}; ME = null;
+  if (LOCAL_MODE) return;
   if (!u) { currentUser = null; document.getElementById('login-screen').style.display = 'flex'; return; }
   try {
-    const d = await fs.collection('profil').doc(u.uid).get();
+    let d = await fs.collection('profil').doc(u.uid).get();
+    for (let i = 0; !d.exists && i < 15; i++) { await new Promise(r => setTimeout(r, 300)); d = await fs.collection('profil').doc(u.uid).get(); }
     if (!d.exists || d.data().aktif !== true) throw { code: 'yetkisiz' };
     ME = { id: u.uid, ...d.data() }; attach();
-  } catch (e) { fAuth.signOut(); const er = document.getElementById('loginError'); er.textContent = 'Bu hesabın panele erişim yetkisi yok.'; er.classList.remove('d-none'); }
+  } catch (e) {
+    fAuth.signOut().catch(() => {});
+    if (e && CLOUD_DOWN.test(e.code || '')) {
+      const ln = document.getElementById('loginUser').value.trim(), lp2 = document.getElementById('loginPass').value;
+      const lc = ln ? LOCAL_GETDB().kullanicilar.find(x => normUser(x.kullaniciAdi) === normUser(ln) && verifyUserPassword(x, lp2) && x.durum !== 'Pasif') : null;
+      enterLocalMode(e.code);
+      if (lc) { activateSession(lc); showToast('Giriş yapıldı (yerel mod): ' + lc.kullaniciAdi, 'warning'); return; }
+      loginErr('Bulut veritabanına erişilemedi. Giriş yapabilmek için internet bağlantısını kontrol edin.'); return;
+    }
+    loginErr(e && e.code === 'yetkisiz' ? 'Bu hesabın panele erişim yetkisi yok.' : 'Oturum doğrulanamadı, tekrar deneyin.');
+  }
 });
 
 window.handleLogin = async function (e) {
   e.preventDefault();
-  const er = document.getElementById('loginError'); er.classList.add('d-none');
-  try { await fAuth.signInWithEmailAndPassword(fbMail(document.getElementById('loginUser').value.trim()), fbPass(document.getElementById('loginPass').value)); }
-  catch (x) { er.textContent = x.code === 'auth/too-many-requests' ? 'Çok fazla deneme. Biraz bekleyin.' : 'Kullanıcı adı veya şifre hatalı.'; er.classList.remove('d-none'); }
+  document.getElementById('loginError').classList.add('d-none');
+  const uName = document.getElementById('loginUser').value.trim(), uPass = document.getElementById('loginPass').value;
+  if (!uName || !uPass) { loginErr('Kullanıcı adı ve şifre girin.'); return; }
+  const localUser = () => LOCAL_GETDB().kullanicilar.find(x => normUser(x.kullaniciAdi) === normUser(uName) && verifyUserPassword(x, uPass) && x.durum !== 'Pasif');
+  const lmode = Number(localStorage.getItem('rentacar_local_mode') || 0);
+  if (lmode && Date.now() - lmode < 12 * 3600 * 1000) { const lu0 = localUser(); if (lu0) { enterLocalMode('önbellek'); activateSession(lu0); return; } }
+  const busy = document.createElement('div'); busy.className = 'text-center small text-muted mt-2'; busy.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Giriş yapılıyor...';
+  e.target.appendChild(busy); const done = () => busy.remove();
+  const base = normUser(uName), primary = fbMail(uName), ALIAS = 'rentacar_cloud_alias_' + base;
+  const savedAlias = localStorage.getItem(ALIAS);
+  const profilOf = async uid => { try { const d = await fs.collection('profil').doc(uid).get(); return { ok: d.exists && d.data().aktif === true, exists: d.exists }; } catch (er) { return { err: er }; } };
+  const trySign = async em => {
+    try { await fAuth.signInWithEmailAndPassword(em, fbPass(uPass)); }
+    catch (x) { if (!INVALID_LOGIN.test(x.code || '')) return { infra: x }; return null; }
+    const pf = await profilOf(fAuth.currentUser.uid);
+    if (pf.ok) return { ok: true };
+    if (pf.err) return { infra: pf.err };
+    try { await fAuth.signOut(); } catch (e2) {}
+    return null;
+  };
+  let infra = null;
+  if (savedAlias) { const r = await trySign(savedAlias); if (r && r.ok) { done(); return; } if (r && r.infra) infra = r.infra; }
+  if (!infra) { const r = await trySign(primary); if (r && r.ok) { localStorage.removeItem(ALIAS); done(); return; } if (r && r.infra) infra = r.infra; }
+  const lu = localUser();
+  if (infra && infra.code === 'auth/too-many-requests' && lu) { enterLocalMode('auth/too-many-requests'); activateSession(lu); showToast('Çok fazla deneme; giriş yapıldı (yerel mod): ' + uName, 'warning'); done(); return; }
+  if (infra && CLOUD_DOWN.test(infra.code || '')) {
+    if (lu) { enterLocalMode(infra.code); activateSession(lu); showToast('Giriş yapıldı (yerel mod): ' + uName, 'warning'); done(); return; }
+    loginErr('Bulut sunucusuna şu an ulaşılamıyor. İnterneti kontrol edin.'); done(); return;
+  }
+  if (!lu) { loginErr(infra ? 'Giriş yapılamadı: ' + (infra.code || infra.message) : 'Kullanıcı adı veya şifre hatalı.'); done(); return; }
+  // Bu cihazda kayıtlı yönetici: bulut hesabını otomatik hazırlamayı dene (veriler korunur)
+  let errMsg = '';
+  const emails = [...new Set([savedAlias, primary, base + '2@maslan.app', base + '3@maslan.app'].filter(Boolean))];
+  for (const em of emails) {
+    let created = false;
+    try { await fAuth.createUserWithEmailAndPassword(em, fbPass(uPass)); created = true; }
+    catch (y) { if (y.code === 'auth/email-already-in-use') continue; if (CLOUD_DOWN.test(y.code || '')) { infra = y; break; } errMsg = y.code || y.message; continue; }
+    try {
+      await fs.collection('profil').doc(fAuth.currentUser.uid).set({ kullaniciAdi: lu.kullaniciAdi, adSoyad: lu.adSoyad || '', kademe: lu.kademe || 'Master', sube: lu.sube || 'Merkez', durum: 'Aktif', aktif: true, yonetici: getKademeSeviye(lu.kademe || 'Master') >= 100 });
+      localStorage.setItem(ALIAS, em); showToast(uName + ' için bulut hesabı hazırlandı.'); done(); return;
+    } catch (y2) {
+      try { if (fAuth.currentUser) await fAuth.currentUser.delete(); } catch (e3) {}
+      if (CLOUD_DOWN.test(y2.code || '')) { infra = y2; } else { errMsg = y2.code || y2.message; }
+      break;
+    }
+  }
+  if (infra && (CLOUD_DOWN.test(infra.code || '') || infra.code === 'auth/too-many-requests')) { enterLocalMode(infra.code); activateSession(lu); showToast('Bulut veritabanına erişim kapalı; giriş yapıldı (yerel mod): ' + uName, 'warning'); }
+  else loginErr('Bulut hesabı hazırlanamadı: ' + (errMsg || 'bilinmeyen hata') + ' (yerel yedek alındıysa oradan yükleyin).');
+  done();
 };
-window.logout = function () { fAuth.signOut(); document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; };
+window.logout = function () { if (LOCAL_MODE) return LOCAL_LOGOUT(); fAuth.signOut().catch(() => {}); document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; document.getElementById('login-screen').style.display = 'flex'; };
 window.applyRolePermissions = function () {
   const yon = canManageUsers(currentUser);
   document.querySelectorAll('.master-only').forEach(el => el.style.display = yon ? '' : 'none');
@@ -4693,7 +4779,7 @@ window.loadPage=function(id,title,cat,el){
    document.getElementById('page-title').innerText=title||'Analiz';
    document.getElementById('page-breadcrumb').innerText=(cat||'Ana Sayfa')+' / '+(title||'Analiz');
    toggleMobileSidebar(false);
-   try{ ciz(); }catch(e){ console.warn(e); lp.call(this,'dashboard',title,cat,el); }
+   try{ if(typeof ciz==='function') ciz(); }catch(e){ console.warn('Analiz çizim hatası', e); }
    return;
  }
  const r=lp.apply(this,arguments);if(id==='dashboard'&&currentUser)duzen();return r;};
