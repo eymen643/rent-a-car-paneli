@@ -370,6 +370,7 @@
             <i class="fa-solid fa-calendar-week me-2 text-warning"></i> Araç Çalışma Takvimi
         </a>
         <a class="submenu-item rounded ps-3" onclick="openAI()"><i class="fa-solid fa-robot me-2" style="color:#a78bfa"></i> Yapay Zeka Asistanı</a>
+        <a class="submenu-item rounded ps-3" onclick="loadPage('sirket_durumu', 'Şirket Durumu', 'Ana Sayfa', this)"><i class="fa-solid fa-chart-line me-2 text-success"></i> Şirket Durumu</a>
     </div>
     <div id="sidebar-menu-container"></div>
 </nav>
@@ -4657,7 +4658,7 @@ window.paraCiz=function(){
   $('lwBilgi').innerHTML=`<b>${et}${ad}</b> `+R.map(([k,c,l])=>`<span class="ms-2 fw-bold" style="color:${c}">${l}: ${tl(M.get(t)[k])}</span>`).join('');};
  yaz();grafik.subscribeCrosshairMove(p=>yaz(p.logical));
 };
-function duzen(){
+function duzen(ayri){
  const db=getDB(),ws=$('app-workspace'),ay=getTodayStr().slice(0,7),H=paraHareket(),A=db.araclar,K=db.kiralar.filter(aktif),acik=K.filter(k=>k.durum==='Açık');
  const top=t=>H.filter(h=>h[1]===t&&String(h[0]).startsWith(ay)).reduce((a,h)=>a+n(h[2]),0),say=d=>A.filter(a=>a.durum===d).length;
  const git=(id,ad)=>`loadPage('${id}','${ad}')`,fin=git('ek_finans','Gelir / Gider'),tum=git('tum_araclar','Tüm Araçlar'),liste="document.getElementById('dash-kiradakiler-box')?.scrollIntoView({behavior:'smooth'})";
@@ -4677,12 +4678,14 @@ function duzen(){
    return `<div class="col-lg-6"><h6 class="fw-bold">${ad}</h6>${L.length?`<div class="table-responsive"><table class="table table-sm"><tr><th>Plaka</th><th>Gelir</th><th>Gider</th><th>Net</th></tr>${L.map(v=>`<tr><td>${E(v.p)}</td><td>${tl(v.g)}</td><td>${tl(v.x)}</td><td>${tl(v.g-v.x)}</td></tr>`).join('')}</table></div>`:'<div class="small text-muted">Henüz kayıt yok.</div>'}</div>`;};
   panel.insertAdjacentHTML('beforeend',`<div class="small fw-bold mt-3">Araç doluluk oranı: %${doluluk}</div><div class="progress mb-3"><div class="progress-bar" style="width:${doluluk}%"></div></div>
   <div class="row">${tablo('En çok kazandıran araçlar','g')}${tablo('En çok gider oluşturan araçlar','x')}</div><div class="small text-muted">Gelir: kira sözleşme tutarı (çıkış tarihine göre). İptal kiralar ve depozito dahil değildir.</div>`);
-  ws.prepend(panel);}
- ws.insertAdjacentHTML('afterbegin',`<div class="row g-2 mb-3">${C.map(([l,v,o])=>`<div class="col-6 col-md-3 col-xl-2"><div class="stat-card ${o?'clickable':''} border-start border-4 border-primary h-100" ${o?`onclick="${o}"`:''}><div class="small fw-bold text-muted">${l}</div><div class="fs-5 fw-bold">${v}</div></div></div>`).join('')}</div>`);
+  if(ayri){ws.innerHTML=renderBackHomeBar();ws.append(panel);}else panel.remove();}
+ if(!ayri)ws.insertAdjacentHTML('afterbegin',`<div class="row g-2 mb-3">${C.map(([l,v,o])=>`<div class="col-6 col-md-3 col-xl-2"><div class="stat-card ${o?'clickable':''} border-start border-4 border-primary h-100" ${o?`onclick="${o}"`:''}><div class="small fw-bold text-muted">${l}</div><div class="fs-5 fw-bold">${v}</div></div></div>`).join('')}</div>`);
  imza='';paraCiz();
 }
 const lp=window.loadPage;
-window.loadPage=function(id){const r=lp.apply(this,arguments);if(id==='dashboard'&&currentUser)duzen();return r;};
+window.loadPage=function(id,title,cat,el){
+ if(id==='sirket_durumu'){if(!currentUser)return;lp.call(this,'dashboard',title,cat,el);lastLP=[id,title,cat];window.__cur=[id,title,cat];duzen(true);return;}
+ const r=lp.apply(this,arguments);if(id==='dashboard'&&currentUser)duzen();return r;};
 if(currentUser)loadPage('dashboard','Ana Sayfa / Kontrol Paneli');
 })();
 </script>
