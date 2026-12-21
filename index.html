@@ -3186,9 +3186,9 @@ window.loadPage=function(id){const r=_lp3.apply(this,arguments);
 window.ekFinans=function(ay){
  const db=getDB(),ws=document.getElementById('app-workspace');ay=typeof ay==='string'?ay:getTodayStr().slice(0,7);
  const inP=d=>!ay||String(d||'').startsWith(ay),num=x=>Number(x||0),S=(l,f)=>l.filter(f).reduce((t,x)=>t+num(x.tutar),0);
- const exT=k=>(k.ekHizmetler||[]).reduce((t,x)=>t+num(x.tutar),0),K=db.kiralar.filter(k=>inP(k.cikisTarih));
+ const exT=k=>(k.ekHizmetler||[]).reduce((t,x)=>t+num(x.tutar),0),K=db.kiralar.filter(k=>k.durum!=='İptal'&&inP(k.cikisTarih));
  const kira=K.reduce((t,k)=>t+num(k.toplamTutar)-exT(k),0),ek=K.reduce((t,k)=>t+exT(k),0);
- const gid=S(db.digerIslemler,x=>GID.includes(x.modul)&&inP(x.tarih)),srv=S(db.servisler||[],x=>inP(x.tarih)),hsr=S(db.hasarlar||[],x=>inP(x.tarih));
+ const gid=S(db.digerIslemler||[],x=>/gider|muayene|mtv/i.test(x.modul||'')&&inP(x.tarih))+S(db.sigortalar||[],x=>inP(x.baslangic)),srv=S(db.servisler||[],x=>inP(x.tarih)),hsr=S(db.hasarlar||[],x=>inP(x.tarih));
  const gelir=kira+ek,gider=gid+srv+hsr,net=gelir-gider,dep=K.filter(k=>k.durum==='Açık').reduce((t,k)=>t+num(k.depozito),0);
  const row=(n,v,c)=>`<tr><td>${n}</td><td class="text-end ${c||''}">${TL(v)}</td></tr>`;
  ws.innerHTML=`<div class="card-panel mb-3"><div class="d-flex gap-2 align-items-center mb-3 flex-wrap"><label class="small fw-bold">Dönem:</label><input type="month" class="form-control form-control-sm" style="max-width:180px" value="${ay}" onchange="ekFinans(this.value)"><button class="btn btn-sm btn-outline-dark" onclick="ekFinans('')">Tümü</button><small class="text-muted">Kira geliri sözleşme çıkış tarihine göre sayılır.</small></div>
@@ -4396,9 +4396,7 @@ window.sirketOzeti=function(){
  for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
   aylar.push({ay:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),ad:d.toLocaleDateString('tr-TR',{month:'short',year:'2-digit'}),gelir:0,gider:0});}
  const ekle=(t,alan,v)=>{const a=aylar.find(x=>String(t||'').startsWith(x.ay));if(a)a[alan]+=n(v);};
- db.kiralar.forEach(k=>ekle(k.cikisTarih,'gelir',k.toplamTutar));
- (db.digerIslemler||[]).filter(x=>GIDER_MOD(x.modul)).forEach(x=>ekle(x.tarih,'gider',x.tutar));
- [...(db.servisler||[]),...(db.hasarlar||[])].forEach(x=>ekle(x.tarih,'gider',x.tutar));
+ window.paraHareket().forEach(([t,a,v])=>ekle(t,a,v));
  aylar.forEach(a=>a.net=a.gelir-a.gider);
  const acik=db.kiralar.filter(k=>k.durum==='Açık'), top={};
  db.kiralar.forEach(k=>top[k.plaka]=(top[k.plaka]||0)+n(k.toplamTutar));
@@ -4608,6 +4606,84 @@ window.paraIpucu=i=>{
   l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
 };
 window.addEventListener('resize',()=>{if($('paraKutu'))paraCiz();});
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>.lw-tam{position:fixed;inset:0;z-index:2000;background:#fff;padding:12px;overflow:auto}#lwAlan{height:380px}.lw-tam #lwAlan{height:calc(100vh - 170px)}</style>
+<script>
+// ===== ANA SAYFA: KARTLAR, GELİŞMİŞ GRAFİK, ARAÇ ANALİZİ (yalnızca okur) =====
+(function(){
+const $=i=>document.getElementById(i),n=v=>Number(v)||0,tl=v=>Math.round(v).toLocaleString('tr-TR')+' TL';
+const E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const aktif=k=>k.durum!=='İptal',GM=x=>/gider|muayene|mtv/i.test(x.modul||'');
+window.paraHareket=()=>{const db=getDB(),g=(l,t='tarih')=>(l||[]).map(x=>[x[t],'gider',x.tutar]);
+ return [...db.kiralar.filter(aktif).map(k=>[k.cikisTarih,'gelir',k.toplamTutar]),...g((db.digerIslemler||[]).filter(GM)),...g(db.servisler),...g(db.hasarlar),...g(db.sigortalar,'baslangic')];};
+const F={gun:['Günlük','day',30],hafta:['Haftalık','week',182],ay:['Aylık','month',365],a3:['3 Ay','week',91],a6:['6 Ay','week',182],yil:['Yıllık','year',0],tum:['Tümü','month',0]};
+const R=[['gelir','#16a34a','Gelir'],['gider','#dc2626','Gider'],['net','#2563eb','Net']];
+let f='ay',tip='line',bas='',bit='',grafik,imza,tam=false;
+const kova=(s,b)=>{if(b==='day')return s;if(b==='month')return s.slice(0,7)+'-01';if(b==='year')return s.slice(0,4)+'-01-01';const d=new Date(s+'T12:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d);};
+window.lwSec=(a,v)=>{if(a==='f'){f=v;bas=bit='';}if(a==='tip')tip=v;if(a==='bas')bas=v;if(a==='bit')bit=v;if(a==='tam')tam=!tam;imza='';paraCiz();};
+window.paraCiz=function(){
+ const kutu=$('paraKutu');if(!kutu)return;
+ const H=paraHareket().filter(h=>/^\d{4}-\d\d-\d\d/.test(h[0]||'')&&n(h[2]));
+ const yeni=JSON.stringify([H,f,tip,bas,bit,tam]);
+ if(yeni===imza&&kutu.querySelector('#lwKutu'))return;imza=yeni;grafik?.remove();grafik=null;
+ const d=(a,v)=>`<input type="date" aria-label="${a==='bas'?'Başlangıç':'Bitiş'}" class="form-control form-control-sm" style="width:auto" value="${v}" onchange="lwSec('${a}',this.value)">`;
+ const b=(a,v,t,on)=>`<button type="button" class="btn btn-sm ${on?'btn-dark':'btn-outline-dark'}" onclick="lwSec('${a}','${v}')">${t}</button>`;
+ kutu.innerHTML=`<div id="lwKutu" class="${tam?'lw-tam':''}"><h6 class="fw-bold">Gelir, gider ve net kazanç</h6>
+ <div class="d-flex flex-wrap gap-1 mb-2">${Object.entries(F).map(([k,v])=>b('f',k,v[0],!bas&&!bit&&f===k)).join('')}${d('bas',bas)}${d('bit',bit)}
+ ${b('tip','line','Çizgi',tip==='line')}${b('tip','area','Alan',tip==='area')}${b('tam','',tam?'Kapat':'Tam ekran')}</div>
+ <div id="lwBilgi" class="small mb-1"></div><div id="lwAlan"></div></div>`;
+ const alan=$('lwAlan'),mesaj=t=>{alan.innerHTML=`<div class="alert alert-light border">${t}</div>`;alan.style.height='auto';};
+ let from=bas,to=bit,[,br,gun]=F[f];
+ if(!bas&&!bit&&gun){to=getTodayStr();from=iso(new Date(Date.now()-(gun-1)*864e5));}
+ if(from&&to&&from>to)return mesaj('Başlangıç tarihi bitişten sonra olamaz.');
+ const S=H.filter(h=>(!from||h[0].slice(0,10)>=from)&&(!to||h[0].slice(0,10)<=to));
+ if(!S.length)return mesaj('Seçilen dönemde gelir veya gider kaydı yok.');
+ const T=S.map(h=>h[0].slice(0,10)).sort();from=from||T[0];to=to||T.at(-1);
+ if(bas||bit){const g=(new Date(to)-new Date(from))/864e5;br=g<=62?'day':g<=200?'week':'month';}
+ const M=new Map();for(let x=new Date(from+'T12:00');iso(x)<=to;x.setDate(x.getDate()+1)){const k=kova(iso(x),br);if(!M.has(k))M.set(k,{gelir:0,gider:0,net:0});}
+ S.forEach(([t,tur,v])=>{const p=M.get(kova(t.slice(0,10),br));if(p){p[tur]+=n(v);p.net=p.gelir-p.gider;}});
+ if(!window.LightweightCharts)return mesaj('Grafik kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.');
+ const K=[...M.keys()];
+ grafik=LightweightCharts.createChart(alan,{autoSize:true,leftPriceScale:{visible:true},rightPriceScale:{visible:false},crosshair:{mode:0},localization:{locale:'tr-TR',priceFormatter:tl}});
+ R.forEach(([k,c])=>{const o={priceScaleId:'left',color:c,lineColor:c,topColor:c+'44',bottomColor:c+'05',lineWidth:2,pointMarkersVisible:K.length<60,priceLineVisible:false,
+   autoscaleInfoProvider:orj=>{const r=orj();if(r)r.priceRange.minValue=Math.min(0,r.priceRange.minValue);return r;}};
+  (tip==='area'?grafik.addAreaSeries(o):grafik.addLineSeries(o)).setData(K.map(t=>({time:t,value:M.get(t)[k]})));});
+ grafik.timeScale().fitContent();
+ const yaz=i=>{const t=K[i]??K.at(-1),ad={day:'',week:' haftası',month:'',year:''}[br];
+  const et=br==='year'?t.slice(0,4):new Date(t+'T12:00').toLocaleDateString('tr-TR',br==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'});
+  $('lwBilgi').innerHTML=`<b>${et}${ad}</b> `+R.map(([k,c,l])=>`<span class="ms-2 fw-bold" style="color:${c}">${l}: ${tl(M.get(t)[k])}</span>`).join('');};
+ yaz();grafik.subscribeCrosshairMove(p=>yaz(p.logical));
+};
+function duzen(){
+ const db=getDB(),ws=$('app-workspace'),ay=getTodayStr().slice(0,7),H=paraHareket(),A=db.araclar,K=db.kiralar.filter(aktif),acik=K.filter(k=>k.durum==='Açık');
+ const top=t=>H.filter(h=>h[1]===t&&String(h[0]).startsWith(ay)).reduce((a,h)=>a+n(h[2]),0),say=d=>A.filter(a=>a.durum===d).length;
+ const git=(id,ad)=>`loadPage('${id}','${ad}')`,fin=git('ek_finans','Gelir / Gider'),tum=git('tum_araclar','Tüm Araçlar'),liste="document.getElementById('dash-kiradakiler-box')?.scrollIntoView({behavior:'smooth'})";
+ const doluluk=A.length?Math.round(say('Kirada')/A.length*100):0;
+ const C=[['Bu ay gelir',tl(top('gelir')),fin],['Bu ay gider',tl(top('gider')),fin],['Bu ay net',tl(top('gelir')-top('gider')),fin],['Doluluk','%'+doluluk,tum],
+  ['Toplam araç',A.length,tum],['Müsait araç',say('Boş'),git('bos_araclar','Boş Araçlar')],['Kiradaki araç',say('Kirada'),liste],['Servisteki araç',say('Serviste'),tum],
+  ['Tahsilat (ön ödemeler)',tl(K.reduce((a,k)=>a+n(k.onOdeme),0)),liste],['Açık sözleşme alacağı',tl(acik.reduce((a,k)=>a+Math.max(0,n(k.toplamTutar)-n(k.onOdeme)),0)),liste],
+  ['Kasa bakiyesi','<span class="fs-6 text-muted">Kasa hareketi tutulmuyor</span>',''],['Aktif kiralama',acik.length,liste]];
+ const panel=$('paraKutu')?.closest('.card-panel');
+ if(panel){panel.querySelector('.row.g-2')?.remove();
+  const l=$('paraKutu').nextElementSibling;if(l?.textContent.includes('● Gelir'))l.remove();
+  const h=[...panel.querySelectorAll('h6')].find(x=>x.textContent.startsWith('Araç verme'));if(h)panel.append(h,h.nextElementSibling);
+  const G={};A.forEach(a=>G[a.plaka]={p:a.plaka,g:0,x:0});
+  K.forEach(k=>{if(G[k.plaka])G[k.plaka].g+=n(k.toplamTutar);});
+  [...(db.servisler||[]),...(db.hasarlar||[]),...(db.sigortalar||[]),...(db.digerIslemler||[]).filter(GM)].forEach(s=>{const v=G[s.plaka||s.aracPlaka];if(v)v.x+=n(s.tutar);});
+  const tablo=(ad,a)=>{const L=Object.values(G).filter(v=>v[a]).sort((x,y)=>y[a]-x[a]).slice(0,5);
+   return `<div class="col-lg-6"><h6 class="fw-bold">${ad}</h6>${L.length?`<div class="table-responsive"><table class="table table-sm"><tr><th>Plaka</th><th>Gelir</th><th>Gider</th><th>Net</th></tr>${L.map(v=>`<tr><td>${E(v.p)}</td><td>${tl(v.g)}</td><td>${tl(v.x)}</td><td>${tl(v.g-v.x)}</td></tr>`).join('')}</table></div>`:'<div class="small text-muted">Henüz kayıt yok.</div>'}</div>`;};
+  panel.insertAdjacentHTML('beforeend',`<div class="small fw-bold mt-3">Araç doluluk oranı: %${doluluk}</div><div class="progress mb-3"><div class="progress-bar" style="width:${doluluk}%"></div></div>
+  <div class="row">${tablo('En çok kazandıran araçlar','g')}${tablo('En çok gider oluşturan araçlar','x')}</div><div class="small text-muted">Gelir: kira sözleşme tutarı (çıkış tarihine göre). İptal kiralar ve depozito dahil değildir.</div>`);
+  ws.prepend(panel);}
+ ws.insertAdjacentHTML('afterbegin',`<div class="row g-2 mb-3">${C.map(([l,v,o])=>`<div class="col-6 col-md-3 col-xl-2"><div class="stat-card ${o?'clickable':''} border-start border-4 border-primary h-100" ${o?`onclick="${o}"`:''}><div class="small fw-bold text-muted">${l}</div><div class="fs-5 fw-bold">${v}</div></div></div>`).join('')}</div>`);
+ imza='';paraCiz();
+}
+const lp=window.loadPage;
+window.loadPage=function(id){const r=lp.apply(this,arguments);if(id==='dashboard'&&currentUser)duzen();return r;};
+if(currentUser)loadPage('dashboard','Ana Sayfa / Kontrol Paneli');
 })();
 </script>
 </body>
