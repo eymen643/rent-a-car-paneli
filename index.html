@@ -4390,6 +4390,7 @@ const API={url:'',token:''}; // API gelince adresi buraya; gizli anahtarı HTML'
 const GIDER_MOD=m=>/gider|muayene|mtv/i.test(m||'');
 const n=v=>Number(v)||0, tl=v=>Math.round(v).toLocaleString('tr-TR')+' ₺';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+window.paraHareket=()=>{const db=getDB();return [...db.kiralar.map(k=>[k.cikisTarih,'gelir',k.toplamTutar]),...(db.digerIslemler||[]).filter(x=>GIDER_MOD(x.modul)).map(x=>[x.tarih,'gider',x.tutar]),...[...(db.servisler||[]),...(db.hasarlar||[])].map(x=>[x.tarih,'gider',x.tutar])];};
 window.sirketOzeti=function(){
  const db=getDB(), now=new Date(), aylar=[];
  for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
@@ -4407,15 +4408,7 @@ window.sirketOzeti=function(){
   eksikFiyat:db.araclar.filter(a=>!n(a.gunlukFiyat)).length,
   eksikBelge:db.araclar.filter(a=>!a.trafikSigortaBitis||!a.kaskoBitis||!a.muayeneBitis).length};
 };
-function grafik(A){
- const max=Math.max(1,...A.flatMap(a=>[a.gelir,a.gider,a.net])), min=Math.min(0,...A.map(a=>a.net));
- const X=i=>40+i*65, Y=v=>20+(max-v)/(max-min)*180;
- const cizgi=(k,renk,ad)=>`<polyline fill="none" stroke="${renk}" stroke-width="3" points="${A.map((a,i)=>X(i)+','+Y(a[k])).join(' ')}"/>`+
-  A.map((a,i)=>`<circle cx="${X(i)}" cy="${Y(a[k])}" r="4" fill="${renk}"><title>${a.ad} ${ad}: ${tl(a[k])}</title></circle>`).join('');
- return `<div style="overflow-x:auto"><svg viewBox="0 0 795 230" style="width:100%;min-width:600px"><line x1="30" x2="780" y1="${Y(0)}" y2="${Y(0)}" stroke="#cbd5e1"/>
- <text x="30" y="14" font-size="11" fill="#64748b">${tl(max===1?0:max)}</text>${cizgi('gelir','#16a34a','Gelir')}${cizgi('gider','#dc2626','Gider')}${cizgi('net','#2563eb','Net')}
- ${A.map((a,i)=>`<text x="${X(i)}" y="222" font-size="11" text-anchor="middle" fill="#64748b">${a.ad}</text>`).join('')}</svg></div>`;
-}
+function grafik(){setTimeout(()=>window.paraCiz&&paraCiz());return '<div id="paraKutu"></div>';}
 function ciz(){
  const o=sirketOzeti(), b=o.aylar[11], g=o.aylar[10], ws=document.getElementById('app-workspace');
  const degisim=g.gelir?Math.round((b.gelir-g.gelir)/g.gelir*100):null;
@@ -4556,9 +4549,65 @@ function grafik(){
 }
 const lp=window.loadPage;
 window.loadPage=function(id){const r=lp.apply(this,arguments),ws=$('app-workspace');
-  if(currentUser&&id==='dashboard'){const g=ws.querySelector('svg');g?g.parentElement.insertAdjacentHTML('beforebegin',grafik()):ws.insertAdjacentHTML('beforeend','<div class="card-panel">'+grafik()+'</div>');}
+  if(currentUser&&id==='dashboard'){const g=ws.querySelector('#paraKutu');g?g.insertAdjacentHTML('beforebegin',grafik()):ws.insertAdjacentHTML('beforeend','<div class="card-panel">'+grafik()+'</div>');}
   if(currentUser&&id==='fatura_islemleri')ws.innerHTML=renderBackHomeBar()+sayfa();
   return r;};
+})();
+</script>
+<script>
+// ===== GELİR / GİDER / NET GRAFİĞİ =====
+(function(){
+let mod='ay',bas='',bit='',pts=[],xs=[];
+const $=i=>document.getElementById(i);
+const TL=v=>v.toLocaleString('tr-TR',{maximumFractionDigits:2})+' TL';
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const R=[['gelir','#16a34a','Gelir'],['gider','#dc2626','Gider'],['net','#2563eb','Net']];
+function dilimler(H){
+  const now=new Date(),L=[];
+  if(mod==='yil'){const y=now.getFullYear(),Y=H.map(h=>+String(h[0]).slice(0,4)).filter(n=>n>2000);
+    for(let a=Math.max(y-9,Math.min(y-4,...Y));a<=y;a++)L.push({k:''+a,ad:''+a});return L;}
+  const s=mod==='ay'?new Date(now.getFullYear(),now.getMonth()-11,1):new Date(bas+'T12:00'),e=mod==='ay'?iso(now):bit;
+  const gun=mod==='aralik'&&(new Date(bit)-new Date(bas))/864e5<=45,d=new Date(s.getFullYear(),s.getMonth(),gun?s.getDate():1,12);
+  while(iso(d)<=e&&L.length<120){L.push({k:iso(d).slice(0,gun?10:7),ad:d.toLocaleDateString('tr-TR',gun?{day:'numeric',month:'short'}:{month:'short',year:'2-digit'})});gun?d.setDate(d.getDate()+1):d.setMonth(d.getMonth()+1);}
+  return L;
+}
+window.paraSec=(n,v)=>{if(n==='mod')mod=v;else if(v){n==='bas'?bas=v:bit=v;}paraCiz();};
+window.paraCiz=function(){
+  const kutu=$('paraKutu');if(!kutu)return;
+  const t=iso(new Date());bas=bas||t.slice(0,8)+'01';bit=bit||t;
+  const tarih=(n,v)=>`<input type="date" class="form-control form-control-sm" style="width:auto" value="${v}" onchange="paraSec('${n}',this.value)">`;
+  kutu.innerHTML=`<h6 class="fw-bold mt-3">Gelir, gider ve net</h6><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
+  <select class="form-select form-select-sm" style="width:auto" onchange="paraSec('mod',this.value)">${[['ay','Aylık'],['yil','Yıllık'],['aralik','Tarih aralığı']].map(o=>`<option value="${o[0]}" ${mod===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>${mod==='aralik'?tarih('bas',bas)+tarih('bit',bit):''}
+  ${R.map(r=>`<span style="color:${r[1]};font-weight:700">● ${r[2]}</span>`).join('')}</div><div id="paraAlan" style="position:relative;width:100%"></div><div id="paraToplam" class="small fw-bold"></div>`;
+  const alan=$('paraAlan');
+  if(mod==='aralik'&&bas>bit){alan.innerHTML='<div class="alert alert-warning">Başlangıç tarihi bitişten sonra olamaz.</div>';return;}
+  const H=paraHareket();
+  pts=dilimler(H).map(p=>({...p,gelir:0,gider:0}));
+  H.forEach(([d,tur,v])=>{d=String(d||'');if(mod==='aralik'&&(d<bas||d>bit))return;const p=pts.find(p=>d.startsWith(p.k));if(p)p[tur]+=Number(v)||0;});
+  pts.forEach(p=>p.net=p.gelir-p.gider);
+  const V=pts.flatMap(p=>[p.gelir,p.gider,p.net]),max=Math.max(15000,...V),min=Math.min(0,...V);
+  let adim=5000,i=0;while((max-min)/adim>7)adim*=(i++%3===1?2.5:2);
+  const tepe=Math.ceil(max/adim)*adim,dip=Math.floor(min/adim)*adim;
+  const W=alan.clientWidth||600,h=280,sol=Math.max(70,TL(tepe).length*6.5+10),gen=W-sol-8,n=pts.length;
+  xs=pts.map((p,i)=>sol+gen*(i+.5)/n);
+  const Y=v=>10+(tepe-v)/(tepe-dip)*(h-40),atla=Math.ceil(n*48/gen);
+  let c='';for(let v=dip;v<=tepe;v+=adim)c+=`<line x1="${sol}" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v?'#e2e8f0':'#64748b'}"/><text x="${sol-6}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="#64748b">${TL(v)}</text>`;
+  c+=`<line x1="${sol}" x2="${sol}" y1="10" y2="${h-30}" stroke="#334155" stroke-width="2"/><line id="paraCizgi" y1="10" y2="${h-30}" stroke="#94a3b8" stroke-dasharray="4" visibility="hidden"/>`;
+  R.forEach(([k,renk])=>{c+=`<polyline fill="none" stroke="${renk}" stroke-width="2.5" points="${pts.map((p,i)=>xs[i]+','+Y(p[k])).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${xs[i]}" cy="${Y(p[k])}" r="${n>40?2:3.5}" fill="${renk}"/>`).join('');});
+  pts.forEach((p,i)=>{if((n-1-i)%atla===0)c+=`<text x="${xs[i]}" y="${h-12}" font-size="10" text-anchor="middle" fill="#64748b">${p.ad}</text>`;c+=`<rect x="${xs[i]-gen/n/2}" y="10" width="${gen/n}" height="${h-40}" fill="transparent" onpointerenter="paraIpucu(${i})" onclick="paraIpucu(${i})"/>`;});
+  alan.innerHTML=`<svg width="${W}" height="${h}" style="display:block;max-width:100%" onpointerleave="if(event.pointerType==='mouse')paraIpucu(-1)">${c}</svg><div id="paraIp" style="display:none;position:absolute;top:8px;background:#0f172a;color:#fff;padding:6px 10px;border-radius:6px;font-size:12px;white-space:nowrap;pointer-events:none"></div>`;
+  const top=k=>TL(pts.reduce((t,p)=>t+p[k],0));
+  $('paraToplam').textContent=`Seçili dönem: gelir ${top('gelir')}, gider ${top('gider')}, net ${top('net')}`;
+};
+window.paraIpucu=i=>{
+  const ip=$('paraIp'),l=$('paraCizgi'),p=pts[i];
+  if(!p){ip.style.display='none';l.setAttribute('visibility','hidden');return;}
+  ip.innerHTML=`<b>${p.ad}</b><br>`+R.map(r=>`${r[2]}: ${TL(p[r[0]])}`).join('<br>');ip.style.display='block';
+  const W=$('paraAlan').clientWidth||600,w=ip.offsetWidth,x=xs[i];
+  ip.style.left=Math.max(0,x+10+w>W?x-10-w:x+10)+'px';
+  l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
+};
+window.addEventListener('resize',()=>{if($('paraKutu'))paraCiz();});
 })();
 </script>
 </body>
