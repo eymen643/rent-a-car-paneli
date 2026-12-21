@@ -743,6 +743,7 @@ const menuTree = [
     {
         title: "Araçlar", icon: "fa-car",
         items: [
+            { id: "arac_performans", label: "En Çok Kiralananlar & Satış Önerisi" },
             { id: "arac_calisma_takvimi", label: "Araç Çalışma Takvimi" },
             { id: "arac_listesi", label: "Araç Listesi" },
             { id: "yeni_arac", label: "Yeni Araç" },
@@ -2012,7 +2013,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         return;
     }
 
-    if (['rezervasyon_listesi', 'acik_rezervasyonlar', 'bugunku_rezervasyonlar', 'rez_kaynak_raporu', 'talep_listesi'].includes(pageId)) {
+    if (['rezervasyon_listesi', 'acik_rezervasyonlar', 'bugunku_rezervasyonlar', 'rez_kaynak_raporu'].includes(pageId)) {
         let list = db.rezervasyonlar;
         if (pageId === 'acik_rezervasyonlar') list = list.filter(r => r.durum === 'Açık');
         if (pageId === 'bugunku_rezervasyonlar') list = list.filter(r => r.alisTarih === today && r.durum === 'Açık');
@@ -2076,7 +2077,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         return;
     }
 
-    const filteredRecords = db.digerIslemler.filter(x => x.modul === pageId);
+    const filteredRecords = db.digerIslemler.filter(x => ((window.MODGRUP||{})[pageId]||[pageId]).includes(x.modul));
     const hasAracSelector = ['arac_lastikleri', 'yeni_arac_gideri', 'yeni_mtv_gideri', 'yeni_muayene_gideri', 'hgs_gecis_listesi', 'trafik_ceza_listesi', 'ceza_gecis_islemleri'].includes(pageId);
 
     ws.innerHTML = `
@@ -3006,7 +3007,7 @@ function uyarilar(db){const t=T(),u=[],s30=addDaysStr(30);
  const n0=db.araclar.filter(a=>!Number(a.gunlukFiyat)).length;if(n0)u.push({c:'info',x:`${n0} aracın günlük kira fiyatı girilmemiş.`});
  db.araclar.filter(a=>a.durum==='Serviste').forEach(a=>u.push({c:'secondary',x:`${a.plaka} sanayide; işi bitince "Sanayiden Çıkar" ile boşa alın.`}));return u;}
 window.uyarilar=uyarilar;
-function renderAI(){const db=getDB(),s=stats(db),u=uyarilar(db);
+function renderAI(){setTimeout(()=>window.perfEkle&&perfEkle());const db=getDB(),s=stats(db),u=uyarilar(db);
  const c=(l,v,k,sub)=>`<div class="col-6 col-md-2"><div class="stat-card border-start border-4 border-${k}"><div class="small fw-bold text-muted">${l}</div><div class="fs-3 fw-bold">${v}</div><div class="small text-muted">${sub||'&nbsp;'}</div></div></div>`;
  document.getElementById('aiBody').innerHTML=`<div class="row g-2 mb-3">${c('TOPLAM ARAÇ',s.toplam,'dark')}${c('BOŞ',s.bos,'success',s.musait+' tanesi rezervasyonsuz')}${c('KİRADA',s.kirada,'warning')}${c('SANAYİDE',s.sanayi,'secondary')}${c('REZERVASYONDA',s.rez,'info',s.atanmamis?s.atanmamis+' rez. araçsız':'')}</div>
  <div class="input-group mb-3"><input id="aiQ" class="form-control" placeholder="Asistana sorun: kaç araç boş? geciken var mı? 38 REN 380 nerede?" onkeydown="if(event.key==='Enter')aiAsk()"><button class="btn btn-primary" onclick="aiAsk()"><i class="fa-solid fa-paper-plane me-1"></i>Sor</button></div><div id="aiAns" class="mb-3"></div>
@@ -3015,6 +3016,7 @@ window.openAI=()=>{if(!document.getElementById('aiModal'))document.body.insertAd
 window.aiAsk=()=>{const q=document.getElementById('aiQ').value.toLowerCase().trim(),db=getDB(),s=stats(db),t=T();if(!q)return;const P=l=>l.length?l.map(x=>`<span class="badge bg-dark me-1">${E(x)}</span>`).join(''):'<i>yok</i>';let h='';
  const qq=q.replace(/\s/g,''),a=db.araclar.find(x=>qq.includes(x.plaka.toLowerCase().replace(/\s/g,'')));
  if(a){const k=kiraOf(db,a),r=rezList(db,a)[0];h=`<b>${E(a.plaka)}</b> (${E(formatAracFullLabel(a))}): <b>${dn(a.durum)}</b>.${k?` Kiracı ${E(k.musteriAd)}, dönüş ${k.donusTarih}.`:''}${r?` Sonraki rezervasyon ${r.alisTarih}–${r.iadeTarih} (${E(r.musteriAd)}).`:''} Belgeler: trafik ${a.trafikSigortaBitis||'-'}, kasko ${a.kaskoBitis||'-'}, muayene ${a.muayeneBitis||'-'}.`;}
+ else if(/en çok|en az|sat|zarar|k[aâ]r /.test(q))h=perfOzet(db);
  else if(/gecik/.test(q)){const g=db.kiralar.filter(k=>k.durum==='Açık'&&k.donusTarih<t);h=g.length?`${g.length} geciken: `+g.map(k=>`${E(k.plaka)} (${getDelayDays(k.donusTarih)} gün)`).join(', '):'Geciken araç yok.';}
  else if(/sanayi|servis|bakım|bakim/.test(q))h=`Sanayide ${s.sanayi} araç: ${P(db.araclar.filter(x=>x.durum==='Serviste').map(x=>x.plaka))}`;
  else if(/rezerv/.test(q))h=`Rezervasyonda ${s.rez} araç: ${P(db.araclar.filter(x=>rezList(db,x).length).map(x=>x.plaka))}${s.atanmamis?`<br>Araç atanmamış ${s.atanmamis} rezervasyon var.`:''}`;
@@ -3209,6 +3211,7 @@ const uid = () => Date.now().toString() + Math.random().toString(36).slice(2, 6)
 let selectedDonemId = null;
 let xmlActiveTab = 'donemler'; // 'donemler' | 'aktarim' | 'excel_xml'
 let selectedCariAnalizId = null;
+[['selectedDonemId',()=>selectedDonemId,v=>selectedDonemId=v],['xmlActiveTab',()=>xmlActiveTab,v=>xmlActiveTab=v],['selectedCariAnalizId',()=>selectedCariAnalizId,v=>selectedCariAnalizId=v]].forEach(([n,g,z])=>Object.defineProperty(window,n,{get:g,set:z,configurable:true}));
 
 // ==========================================
 // 1. TARİFE FİYAT HESAPLAMA MOTORU (MÜSAİTLİK VE SÖZLEŞME İLE ENTEGRE)
@@ -3216,7 +3219,7 @@ let selectedCariAnalizId = null;
 window.tarifeFiyat = function(db, aracId, alisTarih, gun) {
     const tList = db.tarifeler || [];
     const dList = db.tarifeDonemleri || [];
-    const r = tList.find(x => x.aracId === aracId && (!x.bas || x.bas <= alisTarih) && (!x.bit || x.bit >= alisTarih));
+    const r = tList.find(x => x.aracId === aracId && (!x.bas || x.bas <= alisTarih) && (!x.bit || x.bit >= alisTarih) && Number(x.gunluk || x.gun4_6 || x.haftalik || x.aylik) > 0);
     if (!r) return null;
     const donem = dList.find(d => d.id === r.donemId);
     const f = gun >= 30 ? (r.aylik || r.haftalik || r.gunluk)
@@ -3359,10 +3362,10 @@ function renderXmlDonemlerTab(db, today, donemler, aktifDonem) {
                                 <div class="fw-bold text-primary small">${E(formatAracFullLabel(a))}</div>
                                 <div class="text-muted" style="font-size:0.72rem;">${E(a.grup)}</div>
                             </td>
-                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g1" value="${rec.gunluk ?? a.gunlukFiyat ?? 0}"></td>
-                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g4" value="${rec.gun4_6 ?? 0}"></td>
-                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g7" value="${rec.haftalik ?? a.haftalikFiyat ?? 0}"></td>
-                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g30" value="${rec.aylik ?? a.aylikFiyat ?? 0}"></td>
+                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g1" value="${rec.gunluk || ''}"></td>
+                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g4" value="${rec.gun4_6 || ''}"></td>
+                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g7" value="${rec.haftalik || ''}"></td>
+                            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm inp-g30" value="${rec.aylik || ''}"></td>
                             <td>
                                 <select class="form-select form-select-sm inp-doviz">
                                     <option value="TRY" ${(rec.doviz || 'TRY') === 'TRY' ? 'selected' : ''}>TRY ₺</option>
@@ -3548,8 +3551,8 @@ window.xmlFiyatlariKaydet = function(donemId) {
         const g30 = Number(tr.querySelector('.inp-g30')?.value || 0);
         const doviz = tr.querySelector('.inp-doviz')?.value || 'TRY';
 
-        db.tarifeler.push({
-            id: uid(),
+        if (g1 || g4 || g7 || g30) db.tarifeler.push({
+            id: donem.id + '_' + aracId,
             donemId: donem.id,
             aracId: aracId,
             bas: donem.bas,
@@ -4410,7 +4413,7 @@ function grafik(A){
  const cizgi=(k,renk,ad)=>`<polyline fill="none" stroke="${renk}" stroke-width="3" points="${A.map((a,i)=>X(i)+','+Y(a[k])).join(' ')}"/>`+
   A.map((a,i)=>`<circle cx="${X(i)}" cy="${Y(a[k])}" r="4" fill="${renk}"><title>${a.ad} ${ad}: ${tl(a[k])}</title></circle>`).join('');
  return `<div style="overflow-x:auto"><svg viewBox="0 0 795 230" style="width:100%;min-width:600px"><line x1="30" x2="780" y1="${Y(0)}" y2="${Y(0)}" stroke="#cbd5e1"/>
- <text x="30" y="14" font-size="11" fill="#64748b">${tl(max)}</text>${cizgi('gelir','#16a34a','Gelir')}${cizgi('gider','#dc2626','Gider')}${cizgi('net','#2563eb','Net')}
+ <text x="30" y="14" font-size="11" fill="#64748b">${tl(max===1?0:max)}</text>${cizgi('gelir','#16a34a','Gelir')}${cizgi('gider','#dc2626','Gider')}${cizgi('net','#2563eb','Net')}
  ${A.map((a,i)=>`<text x="${X(i)}" y="222" font-size="11" text-anchor="middle" fill="#64748b">${a.ad}</text>`).join('')}</svg></div>`;
 }
 function ciz(){
@@ -4434,6 +4437,54 @@ window.apiGonder=async function(){
 const onceki=window.loadPage;
 window.loadPage=function(id){const r=onceki.apply(this,arguments);if(id==='dashboard'&&currentUser)ciz();return r;};
 if(currentUser)loadPage('dashboard','Ana Sayfa / Kontrol Paneli');
+})();
+</script>
+<script>
+// ===== ARAÇ PERFORMANSI & SATIŞ ÖNERİSİ (yalnızca okur, veriyi değiştirmez) =====
+(function(){
+window.MODGRUP={satis_listesi:['satis_listesi','yeni_arac_satis'],baf_listesi:['baf_listesi','yeni_baf_islemi'],lastik_deposu:['lastik_deposu','yeni_lastik_girisi'],teklif_listesi:['teklif_listesi','yeni_teklif'],arac_siparis_listesi:['arac_siparis_listesi','yeni_siparis'],filo_sozlesmeleri:['filo_sozlesmeleri','yeni_filo_kiralama'],sigorta_islemleri:['sigorta_islemleri','yeni_sigorta_gideri'],personel_gider_listesi:['personel_gider_listesi','yeni_personel_gideri'],gider_listeleri:['gider_listeleri','yeni_genel_gider','yeni_personel_gideri','yeni_arac_gideri','yeni_mtv_gideri','yeni_muayene_gideri','yeni_sigorta_gideri','toplu_gider_girisi']};
+const GIDER=['yeni_arac_gideri','yeni_mtv_gideri','yeni_muayene_gideri','yeni_sigorta_gideri','arac_lastikleri','toplu_gider_girisi','gider_listeleri'];
+const E=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TL=n=>Math.round(n).toLocaleString('tr-TR')+' ₺';
+const top=l=>l.reduce((t,r)=>t+Number(r.tutar||0),0);
+let sira='toplam';
+function hesap(db){
+  const ay=getTodayStr().slice(0,7);
+  const L=(db.araclar||[]).map(a=>{
+    const k=(db.kiralar||[]).filter(k=>(k.aracId?k.aracId===a.id:k.plaka===a.plaka)&&k.durum!=='İptal');
+    const m=k.filter(x=>String(x.cikisTarih).startsWith(ay));
+    const sv=(db.servisler||[]).filter(x=>x.plaka===a.plaka);
+    const gider=top(sv)+top((db.sigortalar||[]).filter(x=>x.plaka===a.plaka))+top((db.digerIslemler||[]).filter(x=>x.aracPlaka===a.plaka&&GIDER.includes(x.modul)));
+    const tut=l=>l.reduce((t,x)=>t+Number(x.toplamTutar||0),0), ciro=tut(k);
+    return {a,n:k.length,ay:m.length,ayCiro:tut(m),ciro,sv:sv.length,svT:top(sv),gider,net:ciro-gider};
+  });
+  const kira=L.reduce((t,x)=>t+x.n,0), ort=kira/(L.length||1), svOrt=L.reduce((t,x)=>t+x.sv,0)/(L.length||1);
+  L.forEach(x=>{const r=[];let p=0;
+    if(x.net<0){p+=3;r.push('zarar ediyor');}else if(x.gider>0&&x.gider>x.ciro/2){p+=1;r.push('kârı düşük');}
+    if(kira&&x.n<=ort/2){p+=2;r.push(x.n?'az kiralanıyor':'hiç kiralanmadı');}
+    if(x.sv>=2&&x.sv>svOrt){p+=2;r.push('sık sanayiye gidiyor');}
+    x.p=p;x.neden=r.join(', ')||'sorun görünmüyor';x.oneri=!kira?'Veri yok':p>=3?'Sat':p?'Takip et':'Tut';});
+  return {L,kira};
+}
+const satilacak=L=>L.filter(x=>x.oneri==='Sat').sort((x,y)=>y.p-x.p||x.n-y.n);
+const azlar=L=>[...L].sort((x,y)=>x.n-y.n||x.net-y.net).slice(0,3);
+function html(db){
+  const {L,kira}=hesap(db);
+  if(!L.length)return '<div class="alert alert-info">Henüz araç kaydı yok.</div>';
+  L.sort((x,y)=>sira==='ay'?y.ay-x.ay||y.ayCiro-x.ayCiro||y.n-x.n:y.n-x.n||y.ciro-x.ciro);
+  const ad=x=>`<b>${E(x.a.plaka)}</b> (${E(x.neden)})`, s=satilacak(L);
+  const dug=(v,t)=>`<button type="button" class="btn btn-sm ${sira===v?'btn-primary':'btn-outline-primary'}" onclick="perfSira('${v}')">${t}</button>`;
+  return `<div class="card-panel">
+  <div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><h6 class="fw-bold mb-0">En çoktan en aza kiralanan araçlar</h6><div class="btn-group">${dug('toplam','Şu ana kadar')}${dug('ay','Bu ay')}</div></div>
+  <div class="alert alert-${s.length?'danger':'success'} py-2 small"><b>Satış önerisi:</b> ${s.length?s.map(ad).join(', '):'Şu an satılması gereken araç görünmüyor.'}${kira?'<br><b>En az kiralanan:</b> '+azlar(L).map(x=>`${E(x.a.plaka)} (${x.n} kez)`).join(', '):'<br>Henüz kira kaydı olmadığı için sıralama oluşmadı.'}</div>
+  <div class="table-responsive"><table class="table table-sm table-hover border align-middle"><thead><tr><th>Sıra</th><th>Araç</th><th>Toplam kira</th><th>Bu ay</th><th>Sanayi</th><th>Gider</th><th>Net</th><th>Öneri</th></tr></thead><tbody>${L.map((x,i)=>`<tr><td>${i+1}</td><td><b>${E(x.a.plaka)}</b><div class="small">${E(formatAracFullLabel(x.a))}</div></td><td>${x.n} kez<div class="small">${TL(x.ciro)}</div></td><td>${x.ay} kez<div class="small">${TL(x.ayCiro)}</div></td><td>${x.sv} kez<div class="small">${TL(x.svT)}</div></td><td>${TL(x.gider)}</td><td class="fw-bold ${x.net<0?'text-danger':'text-success'}">${TL(x.net)}</td><td><span class="badge ${x.oneri==='Sat'?'bg-danger':x.oneri==='Tut'?'bg-success':'bg-warning text-dark'}">${x.oneri}</span><div class="small">${E(x.neden)}</div></td></tr>`).join('')}</tbody></table></div>
+  <div class="small text-muted">Öneriler yalnızca panele girilen kira, servis, sigorta ve araç gideri kayıtlarına göredir. Yeni alınan araçları ayrıca değerlendirin.</div></div>`;
+}
+window.perfSira=v=>{sira=v;document.querySelectorAll('.perf-box').forEach(d=>d.innerHTML=html(getDB()));};
+window.perfEkle=()=>{const b=document.getElementById('aiBody');if(b&&!b.querySelector('.perf-box'))b.insertAdjacentHTML('beforeend','<div class="perf-box mt-3">'+html(getDB())+'</div>');};
+window.perfOzet=db=>{const {L,kira}=hesap(db);if(!kira)return 'Henüz kira kaydı yok.';const c=[...L].sort((x,y)=>y.n-x.n).slice(0,3),f=l=>l.map(x=>E(x.a.plaka)+' ('+x.n+' kez)').join(', '),s=satilacak(L);return `En çok: ${f(c)}<br>En az: ${f(azlar(L))}<br>Satış önerisi: ${s.length?s.map(x=>E(x.a.plaka)+' - '+x.neden).join('; '):'yok'}`;};
+const lp=window.loadPage;
+window.loadPage=function(id){const r=lp.apply(this,arguments);if(id==='raporlar'&&currentUser)document.getElementById('app-workspace').insertAdjacentHTML('afterbegin','<div class="perf-box">'+html(getDB())+'</div>');if(id==='arac_performans'&&currentUser)document.getElementById('app-workspace').innerHTML=renderBackHomeBar()+'<div class="perf-box">'+html(getDB())+'</div>';return r;};
 })();
 </script>
 </body>
