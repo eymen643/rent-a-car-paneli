@@ -2965,13 +2965,13 @@ const lbl=a=>`<td><div class="fw-bold text-primary">${E(formatAracFullLabel(a))}
 NEW.arac_listesi=(ws,db,t,ti,id)=>shell(ws,['Plaka','Araç (Marka Model - Vites - Yakıt)','Grup','Yıl','KM','Günlük Fiyat','Durum','İşlem'],db.araclar,a=>`${pl(a)}${lbl(a)}<td>${E(a.grup)}</td><td>${E(a.yil)}</td><td>${Number(a.km).toLocaleString('tr-TR')} km</td><td>${TL(a.gunlukFiyat)}</td><td>${rb(db,a)}</td><td>${act(a,id,ti)}</td>`);
 NEW.bos_araclar=(ws,db,t,ti,id)=>{const s=stats(db);shell(ws,['Plaka','Araç','Grup / Renk','KM','Günlük Fiyat','Yaklaşan Rezervasyon','İşlem'],db.araclar.filter(a=>a.durum==='Boş'),a=>{const r=rezList(db,a)[0];return `${pl(a)}${lbl(a)}<td>${E(a.grup)}<br><small>${E(a.renk||'-')}</small></td><td>${Number(a.km).toLocaleString('tr-TR')}</td><td>${TL(a.gunlukFiyat)}</td><td>${r?`<span class="badge bg-info text-dark">${r.alisTarih} → ${r.iadeTarih}</span><br><small>${E(r.musteriAd)}</small>`:'<span class="text-success small fw-bold">Rezervasyon yok</span>'}</td><td>${act(a,id,ti)}</td>`;},`<div class="alert alert-success py-2 small"><b>${s.bos}</b> boş araç var; bunların <b>${s.musait}</b> tanesinin rezervasyonu yok (hemen kiralanabilir).</div>`);};
 NEW.tum_araclar=(ws,db,t,ti,id)=>{const s=stats(db),c=(l,v,k,f)=>`<div class="col-6 col-md"><div class="stat-card ${f!==null?'clickable':''} border-start border-4 border-${k}" ${f!==null?`onclick="aracFiltre('${f}')"`:''}><div class="small fw-bold text-muted">${l}</div><div class="fs-4 fw-bold">${v}</div></div></div>`;
- shell(ws,['Plaka','Araç','Grup','Durum','Şu An Kimde / Nerede','Dönüş / Müsait Olacağı','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),sv=db.servisler.filter(x=>x.plaka===a.plaka).sort((x,y)=>(y.tarih||'').localeCompare(x.tarih||''))[0];
+ shell(ws,['Plaka','Araç','Grup','Yıl / Yakıt / Vites / Renk','KM','Günlük Fiyat','Durum','Şu An Kimde / Nerede','Dönüş / Müsait Olacağı','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),sv=db.servisler.filter(x=>x.plaka===a.plaka).sort((x,y)=>(y.tarih||'').localeCompare(x.tarih||''))[0];
   const kim=k?`<b>${E(k.musteriAd)}</b><br><small>${E(k.sozlesmeNo)}</small>`:a.durum==='Serviste'?`Sanayide${sv?': '+E(sv.islemTipi):''}`:`Şubede: ${E(a.sube||'Merkez')}`;
   const don=k?`${k.donusTarih}${k.donusTarih<T()?' <span class="badge bg-danger">GECİKTİ</span>':''}`:'-';
-  return `${pl(a)}${lbl(a)}<td>${E(a.grup)}</td><td>${rb(db,a)}</td><td>${kim}</td><td>${don}</td><td>${act(a,id,ti)}</td>`;},
+  return `${pl(a)}${lbl(a)}<td>${E(a.grup)}</td><td class="small">${E(a.yil||'-')} / ${E(a.yakit||'-')}<br>${E(a.vites||'-')} / ${E(a.renk||'-')}</td><td>${Number(a.km||0).toLocaleString('tr-TR')}</td><td>${Number(a.gunlukFiyat)?Number(a.gunlukFiyat).toLocaleString('tr-TR')+' TL':'Girilmemiş'}</td><td>${rb(db,a)}</td><td>${kim}</td><td>${don}</td><td>${act(a,id,ti)}</td>`;},
  `<div class="row g-2 mb-3">${c('TOPLAM',s.toplam,'dark','ALL')}${c('BOŞ',s.bos,'success','Boş')}${c('KİRADA',s.kirada,'warning','Kirada')}${c('SANAYİDE',s.sanayi,'secondary','Serviste')}${c('REZERVASYONDA',s.rez,'info',null)}</div>`);};
 NEW.detayli_arac_listesi=(ws,db,t,ti,id)=>shell(ws,['Plaka','Araç & Teknik Grup','Sınıf / Renk / Yıl','Şasi & Motor No','Güncel KM','Tarife (Gün/Hafta/Ay)','Trafik / Kasko / Muayene','MTV','Durum & Detay','İşlem'],db.araclar,a=>{const k=kiraOf(db,a),r=rezList(db,a)[0];
- return `${pl(a)}${lbl(a)}<td class="small"><b>${E(a.grup)}</b><br>${E(a.renk||'-')} / ${E(a.yil)}</td><td class="small text-muted">Şasi: ${E(a.sasiNo||'-')}<br>Motor: ${E(a.motorNo||'-')}</td><td class="fw-bold">${Number(a.km).toLocaleString('tr-TR')} km</td><td class="small"><b class="text-success">${TL(a.gunlukFiyat)}</b>/gün<br>Hft: ${TL(a.haftalikFiyat)} | Ay: ${TL(a.aylikFiyat)}</td><td class="small">Trafik: ${exp(a.trafikSigortaBitis)}<br>Kasko: ${exp(a.kaskoBitis)}<br>Muayene: ${exp(a.muayeneBitis)}</td><td class="small">${E(a.mtvDurum||'-')}</td><td>${rb(db,a)}<div class="small mt-1">${k?'Kiracı: '+E(k.musteriAd)+' (dönüş '+k.donusTarih+')':''}${r?'<br>Rez: '+E(r.musteriAd):''}</div></td><td>${act(a,id,ti)}</td>`;});
+ return `${pl(a)}${lbl(a)}<td class="small"><b>${E(a.grup)}</b><br>${E(a.renk||'-')} / ${E(a.yil)}<br>${E(a.yakit||'-')} / ${E(a.vites||'-')}<br>SIPP: ${E(a.sipp||'-')}, Şube: ${E(a.sube||'Merkez')}</td><td class="small text-muted">Şasi: ${E(a.sasiNo||'-')}<br>Motor: ${E(a.motorNo||'-')}</td><td class="fw-bold">${Number(a.km).toLocaleString('tr-TR')} km</td><td class="small"><b class="text-success">${TL(a.gunlukFiyat)}</b>/gün<br>Hft: ${TL(a.haftalikFiyat)} | Ay: ${TL(a.aylikFiyat)}</td><td class="small">Trafik: ${exp(a.trafikSigortaBitis)}<br>Kasko: ${exp(a.kaskoBitis)}<br>Muayene: ${exp(a.muayeneBitis)}</td><td class="small">${E(a.mtvDurum||'-')}</td><td>${rb(db,a)}<div class="small mt-1">${k?'Kiracı: '+E(k.musteriAd)+' (dönüş '+k.donusTarih+')':''}${r?'<br>Rez: '+E(r.musteriAd):''}</div></td><td>${act(a,id,ti)}</td>`;});
 NEW.arac_park_durumu=(ws,db)=>{const g={};db.araclar.forEach(a=>(g[a.sube||'Merkez']=g[a.sube||'Merkez']||[]).push(a));
  ws.innerHTML=bar(ARB)+`<div class="row g-3">${Object.keys(g).map(k=>{const l=g[k],c=d=>l.filter(a=>a.durum===d).length;return `<div class="col-md-6"><div class="card-panel"><div class="d-flex justify-content-between flex-wrap gap-1 mb-2"><h6 class="fw-bold mb-0"><i class="fa-solid fa-location-dot text-primary me-1"></i>${E(k)} (${l.length})</h6><span><span class="badge bg-success">Boş ${c('Boş')}</span> <span class="badge bg-warning text-dark">Kirada ${c('Kirada')}</span> <span class="badge bg-secondary">Sanayi ${c('Serviste')}</span></span></div><div class="d-flex flex-wrap gap-1">${l.map(a=>`<span class="badge ${bc(a.durum)} fs-6" title="${E(formatAracFullLabel(a))} - ${dn(a.durum)}">${E(a.plaka)}</span>`).join('')}</div></div></div>`;}).join('')||'<div class="alert alert-info">Araç yok.</div>'}</div>`;};
 NEW.arac_gunluk_durum=(ws,db)=>{ws.innerHTML=bar()+tbl(['Plaka','Araç','Bugünkü Durum','Kimde','Dönüş / Gecikme','Sonraki Rezervasyon'],db.araclar.map(a=>{const k=kiraOf(db,a),r=rezList(db,a)[0],g=k&&k.donusTarih<T()?getDelayDays(k.donusTarih):0;
@@ -4780,6 +4780,92 @@ window.anSec=k=>{f=k;bas=bit='';ciz();};
 window.anTarih=(i,v)=>{i?bit=v:bas=v;ciz();};
 const lp=window.loadPage;
 window.loadPage=function(id){const r=lp.apply(this,arguments);if(currentUser&&id==='sirket_durumu')ciz();return r;};
+})();
+</script>
+<script>
+// ===== MENÜ SAYFALARI: SAYFAYA ÖZEL ALANLAR =====
+(function(){
+const X=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const YT='Mevsim:Yaz/Kış/4 Mevsim',OD='Ödeme:Nakit/Banka/Kredi kartı';
+const S={
+talep_listesi:'B=Müşteri|Telefon|İstenen araç / grup|D=Alış tarihi|Dönüş tarihi:d|T=Bütçe|Durum:Yeni/Arandı/Teklif verildi/Kapandı|A',
+baf_listesi:'P|B=Kullanan personel|Neden:Servis/Yıkama/Transfer/Personel kullanımı/Diğer|D=Çıkış tarihi|Dönüş tarihi:d|Çıkış KM:n|Dönüş KM:n|A',
+satis_listesi:'P|B=Alıcı|Telefon|D=Satış tarihi|Satış KM:n|T=Satış bedeli|Noter belge no|A',
+filo_sozlesmeleri:'B=Firma|P|D=Başlangıç|Bitiş:d|T=Aylık kira|Aylık KM limiti:n|Durum:Aktif/Bitti/İptal|A',
+arac_siparis_listesi:'B=Tedarikçi|Marka ve model|Adet:n|D=Sipariş tarihi|Beklenen teslim:d|T=Toplam tutar|Durum:Bekliyor/Teslim alındı/İptal|A',
+maliyet_hesaplama:'B=Marka ve model|D=Tarih|Alış bedeli:n|Süre (ay):n|Finansman:n|Sigorta ve MTV:n|Bakım ve lastik:n|İkinci el değeri:n|T=Aylık kira teklifi|A',
+teklif_listesi:'B=Müşteri / firma|Araç grubu|Adet:n|Süre (ay):n|T=Aylık fiyat|D=Teklif tarihi|Geçerlilik:d|Durum:Hazırlandı/Gönderildi/Onaylandı/Reddedildi|A',
+fatura_donemleri:'B=Firma|Dönem|D=Fatura tarihi|Fatura no|T=Tutar|Durum:Kesilecek/Kesildi/Tahsil edildi|A',
+arac_lastikleri:'P|B=Marka|Ebat|'+YT+'|DOT|D=Takılma tarihi|Takılma KM:n|T=Tutar|A',
+lastik_deposu:'P|B=Marka|Ebat|'+YT+'|Adet:n|DOT|Raf yeri|D=Depoya giriş|A',
+gider_listeleri:'B=Gider türü|P|D=Tarih|T=Tutar|'+OD+'|Belge no|A',
+personel_gider_listesi:'B=Personel|Tür:Maaş/Avans/Prim/SGK/Diğer|D=Tarih|T=Tutar|'+OD+'|A',
+yeni_arac_gideri:'P|B=Gider türü|D=Tarih|T=Tutar|KM:n|Firma|Belge no|A',
+sigorta_islemleri:'P|B=Sigorta şirketi|Tür:Trafik/Kasko/İMM/Diğer|Poliçe no|D=Ödeme tarihi|Bitiş:d|T=Prim|A',
+yeni_mtv_gideri:'P|B=Yıl|Taksit:1. taksit/2. taksit|D=Ödeme tarihi|T=Tutar|Makbuz no|A',
+yeni_muayene_gideri:'P|B=İstasyon|D=Muayene tarihi|Sonraki muayene:d|T=Tutar|KM:n|A',
+toplu_gider_girisi:'B=Gider türü|Plakalar|D=Tarih|T=Toplam tutar|Belge no|A',
+nakit_islemler:'B=Cari|İşlem:Tahsilat/Ödeme|Kasa|D=Tarih|T=Tutar|A',
+bakiye_islemleri:'B=Cari|İşlem:Borç/Alacak|D=Tarih|T=Tutar|A',
+banka_islemleri:'B=Cari|Banka hesabı|İşlem:Gelen/Giden|D=Tarih|T=Tutar|Dekont no|A',
+kredi_islemleri:'B=Banka|P|D=Kullanım tarihi|T=Kredi tutarı|Taksit sayısı:n|Aylık taksit:n|Ödenen taksit:n|A',
+ceza_gecis_islemleri:'P|B=Müşteri|Tür:Trafik cezası/HGS/OGS/Köprü|Sözleşme no|D=Tarih|T=Tutar|Durum:Bekliyor/Müşteriye yansıtıldı/Tahsil edildi|A',
+broker_yonetimi:'B=Broker adı|Yetkili|Telefon|E-posta|Komisyon %:n|A',
+sms_gonder:'B=Alıcı|Telefon|Mesaj|D=Tarih',
+toplu_tahsilat:'B=Cari|D=Tarih|T=Tutar|'+OD+'|Makbuz no|A',
+hgs_gecis_listesi:'P|B=Gişe / köprü|D=Geçiş tarihi|Saat|T=Tutar|Sözleşme no|Yansıtıldı:Hayır/Evet|A',
+ptt_hgs_ayarlari:'B=HGS abone no|P|Etiket no|Bakiye uyarı limiti:n|A',
+trafik_ceza_listesi:'P|B=Sürücü|D=Ceza tarihi|Tebliğ tarihi:d|Ceza maddesi|Tutanak no|T=Tutar|Durum:Bekliyor/Ödendi/Müşteriye yansıtıldı|A',
+anket_listesi:'B=Müşteri|Sözleşme no|Puan:5/4/3/2/1|D=Tarih|A',
+sikayet_listesi:'B=Müşteri|Telefon|Konu|D=Tarih|Durum:Açık/İnceleniyor/Çözüldü|Çözüm|A',
+otomatik_servisler:'B=Servis adı|Sıklık:Günlük/Haftalık/Aylık|Durum:Aktif/Pasif|A',
+assistans:'P|B=Müşteri|Telefon|Olay:Arıza/Kaza/Lastik/Akü/Çekici|Konum|Yardım firması|D=Tarih|T=Tutar|Durum:Açık/Kapandı|A',
+tanim_arac_grubu:'B=Grup adı|Minimum yaş:n|Minimum ehliyet yılı:n|Depozito:n|A',
+tanim_marka:'B=Marka adı|A',tanim_tip:'B=Model / tip|Marka|A',
+tanim_sube:'B=Şube adı|Adres|Telefon|Yetkili',tanim_lokasyon:'B=Lokasyon adı|İl|Adres',
+tanim_lokasyon_drop:'B=Alış lokasyonu|Dönüş lokasyonu|T=Drop ücreti',
+tanim_rez_kaynagi:'B=Kaynak adı|Komisyon %:n|Yetkili|Telefon',
+tanim_sigorta_tarife:'B=Teminat adı|Araç grubu|T=Günlük ücret|Muafiyet:n|A',
+tanim_genel_tarife:'B=Araç grubu|Günlük:n|Haftalık:n|Aylık:n|KM limiti:n',
+tanim_kiralama_sartlari:'B=Şart başlığı|A',
+tanim_stop_sell:'B=Araç grubu|D=Başlangıç|Bitiş:d|Neden',
+tanim_arac_artir_azalt:'B=Araç grubu|D=Başlangıç|Bitiş:d|Adet (+ / -):n|A',
+tanim_dinamik_fiyat:'B=Araç grubu|Doluluk eşiği %:n|Fiyat değişimi %:n|A',
+tanim_fiyat_kampanya:'B=Kampanya adı|Araç grubu|D=Başlangıç|Bitiş:d|İndirim %:n|A',
+tanim_kupon:'B=Kupon kodu|İndirim %:n|D=Başlangıç|Bitiş:d|Kullanım limiti:n|A',
+tanim_tsb_kasko:'B=Marka|Tip|Model yılı:n|T=Kasko değeri',
+tanim_arac_sahip:'B=Ad soyad / ünvan|TC / vergi no|Telefon|IBAN|P',
+tanim_gider:'B=Gider adı|A',tanim_doviz:'B=Döviz kodu|Kur:n|D=Tarih',
+tanim_kasa:'B=Kasa adı|Sorumlu|Açılış bakiyesi:n|A',
+tanim_banka_hesabi:'B=Banka|Şube|IBAN|Hesap sahibi|Para birimi:TL/USD/EUR',
+tanim_tarife_grubu:'B=Grup adı|A',tanim_iptal_sebep:'B=İptal sebebi|A',tanim_arac_kod:'B=Araç kodu|A',tanim_arac_segment:'B=Segment|A',
+tanim_hesap_kod:'B=Hesap kodu|Hesap adı',tanim_entegrasyon_kod:'B=Sistem|Kod|A'};
+const ES={arac_siparis_detayi:'arac_siparis_listesi',maliyet_teklif_listesi:'maliyet_hesaplama',teklif_raporu:'teklif_listesi',excel_lastik_aktar:'lastik_deposu',tanim_kampanya_listesi:'tanim_fiyat_kampanya',tanim_detayli_kupon:'tanim_kupon'};
+const anahtar=id=>ES[id]||(S[id]?id:Object.keys(window.MODGRUP).find(g=>S[g]&&MODGRUP[g].includes(id)));
+const coz=t=>t.split('|').map(x=>{if(x==='P')return['aracPlaka','Plaka','p'];if(x==='A')return['aciklama','Açıklama',''];const[a,tip='']=x.split(':');let[k,l]=a.split('=');if(l)k={B:'baslik',D:'tarih',T:'tutar'}[k];else l=k;return[k,l,k==='tarih'?'d':k==='tutar'?'n':tip];});
+const goster=(v,[k,,tip])=>!v&&v!==0?'-':tip==='n'?Number(v).toLocaleString('tr-TR')+(k==='tutar'?' TL':''):tip==='d'?X(String(v).split('-').reverse().join('.')):X(v);
+const yaz=h=>document.getElementById('app-workspace').innerHTML=renderBackHomeBar()+h;
+function ciz(id){
+const t=anahtar(id),F=coz(S[t]),db=getDB(),M=[...(MODGRUP[t]||[t]),id,...Object.keys(ES).filter(k=>ES[k]===t)];
+const L=(db.digerIslemler||[]).filter(r=>M.includes(r.modul)).sort((a,b)=>String(b.tarih||'').localeCompare(a.tarih||''));
+const giris=([k,l,tip])=>{const o=`name="${X(k)}" class="form-control form-control-sm"`,sec=a=>`<select ${o}>${a.map(v=>`<option value="${X(v)}">${X(v||'-')}</option>`).join('')}</select>`;
+return`<div class="col-md-3"><label class="small fw-bold">${X(l)}</label>${tip==='p'?sec(['',...db.araclar.map(a=>a.plaka)]):tip.includes('/')?sec(tip.split('/')):`<input ${o} type="${tip==='d'?'date':tip==='n'?'number':'text'}" step="any" ${k==='baslik'?'required':''}>`}</div>`;};
+yaz(`<div class="card-panel mb-3"><form onsubmit="menuKaydet(event,'${id}')"><div class="row g-2">${F.map(giris).join('')}</div><button class="btn btn-sm btn-primary mt-2">Kaydet</button></form></div>
+<div class="card-panel"><div class="small fw-bold mb-2">Kayıt: ${L.length}${F.some(f=>f[0]==='tutar')?', toplam: '+L.reduce((s,r)=>s+(Number(r.tutar)||0),0).toLocaleString('tr-TR')+' TL':''}</div><div class="table-responsive"><table class="table table-sm table-hover"><tr>${F.map(f=>`<th>${X(f[1])}</th>`).join('')}<th>İşlem</th></tr>${L.map(r=>`<tr>${F.map(f=>`<td>${goster(r[f[0]],f)}</td>`).join('')}<td><button class="btn btn-sm btn-outline-danger" onclick="menuSil('${X(r.id)}','${id}')">Sil</button></td></tr>`).join('')||`<tr><td colspan="${F.length+1}" class="text-muted">Henüz kayıt yok. Yukarıdaki formdan ekleyin.</td></tr>`}</table></div></div>`);
+}
+function periyodik(id){
+const rapor=id==='periyodik_servis_raporu',db=getDB(),km=v=>Number(v).toLocaleString('tr-TR');
+const R=db.araclar.map(a=>{const son=Math.max(0,...db.servisler.filter(s=>s.plaka===a.plaka).map(s=>Number(s.km)||0)),ar=Number(a.bakimKm)||10000;return{a,son,ar,kalan:son?son+ar-(Number(a.km)||0):null};});
+if(rapor)R.sort((x,y)=>(x.kalan??1e12)-(y.kalan??1e12));
+const H=['Plaka','Araç','Güncel KM','Son servis KM',...(rapor?['Sonraki bakım KM','Kalan KM','Durum']:['Bakım aralığı (KM)'])];
+yaz(`<div class="card-panel"><div class="table-responsive"><table class="table table-sm table-hover"><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr>${R.map(({a,son,ar,kalan})=>`<tr><td><b>${X(a.plaka)}</b></td><td>${X(a.marka)} ${X(a.model)}</td><td>${km(a.km||0)}</td><td>${son?km(son):'-'}</td>${rapor?`<td>${son?km(son+ar):'-'}</td><td>${son?km(kalan):'-'}</td><td><span class="badge bg-${!son?'secondary':kalan<0?'danger':kalan<=1000?'warning text-dark':'success'}">${!son?'Servis kaydı yok':kalan<0?'Bakım gecikti':kalan<=1000?'Yaklaşıyor':'Normal'}</span></td>`:`<td><input type="number" class="form-control form-control-sm" value="${ar}" onchange="bakimKaydet('${X(a.id)}',this.value)"></td>`}</tr>`).join('')}</table></div></div>`);
+}
+window.bakimKaydet=(i,v)=>{const db=getDB();db.araclar.find(a=>String(a.id)===i).bakimKm=Number(v);saveDB(db);showToast('Kaydedildi.');};
+window.menuKaydet=(e,id)=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));if('tutar' in o)o.tutar=Number(o.tutar)||0;const db=getDB();(db.digerIslemler||=[]).push({...o,id:Date.now().toString(),modul:ES[id]||id});saveDB(db);showToast('Kaydedildi.');ciz(id);};
+window.menuSil=(r,id)=>{if(!confirm('Kayıt silinsin mi?'))return;const db=getDB();db.digerIslemler=db.digerIslemler.filter(x=>String(x.id)!==r);saveDB(db);ciz(id);};
+const lp=window.loadPage;
+window.loadPage=function(id){const r=lp.apply(this,arguments);if(!currentUser)return r;const m=document.getElementById('app-workspace').textContent;
+if(/^periyodik_/.test(id)&&m.includes('Güncel KM'))periyodik(id);else if(anahtar(id)&&m.includes('Plaka / Kod'))ciz(id);return r;};
 })();
 </script>
 </body>
