@@ -1040,15 +1040,6 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
     const defDonus = prefill?.iadeTarih || addDaysStr(3);
     const defAracId = prefill?.aracId || '';
     const defTutar = prefill?.tutar || '';
-    // Tarife modülü ile sözleşme formu entegrasyonu:
-    // Aracın kendi günlük fiyatı yoksa seçili tarih aralığına ait tarife fiyatı kullanılır.
-    const defGun = Math.max(1, Math.round((new Date(defDonus + 'T12:00') - new Date(defCikis + 'T12:00')) / 864e5));
-    const onizlemeFiyat = a => {
-        const kendi = Number(a.gunlukFiyat || 0);
-        if (kendi > 0) return kendi;
-        const tf = typeof window.tarifeFiyat === 'function' ? window.tarifeFiyat(db, a.id, defCikis, defGun) : null;
-        return tf && Number(tf.fiyat) > 0 ? Number(tf.fiyat) : 0;
-    };
 
     let suruculerHtml = '';
     for (let i = 1; i <= 5; i++) {
@@ -1130,9 +1121,9 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
                                         data-vites="${a.vites}"
                                         data-renk="${a.renk || '-'}"
                                         data-km="${a.km}"
-                                        data-fiyat="${onizlemeFiyat(a)}"
+                                        data-fiyat="${a.gunlukFiyat}"
                                         ${defAracId === a.id ? 'selected' : ''}>
-                                        [${a.plaka}] ${formatAracFullLabel(a)} (${onizlemeFiyat(a)} ₺/gün)
+                                        [${a.plaka}] ${formatAracFullLabel(a)} (${a.gunlukFiyat} ₺/gün)
                                     </option>`).join('')}
                             </select>
                         </div>
@@ -1140,7 +1131,7 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
                             <label class="form-label small fw-bold">Müşteri / Kiralayan Ad Soyad *</label>
                             <input type="text" name="musteriAd" id="${formPrefix}_hizli_musteri" list="${formPrefix}CariList" class="form-control"
                                 value="${defMusteri}" oninput="syncMusteriFromHizli('${formPrefix}')" required>
-                            <datalist id="${formPrefix}CariList">${db.cariler.map(c => `<option value="${c.unvan || [c.ad, c.soyad].filter(Boolean).join(' ')}">`).join('')}</datalist>
+                            <datalist id="${formPrefix}CariList">${db.cariler.map(c => `<option value="${c.unvan || (c.ad + ' ' + c.soyad)}">`).join('')}</datalist>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-bold">Telefon *</label>
@@ -1479,17 +1470,7 @@ function calcDetailedTotal(prefix) {
     const gunInp = document.getElementById(`${prefix}_gunSayisi`);
     if (gunInp) gunInp.value = days;
 
-    // Günlük ücret girilmemişse seçili araç ve tarih aralığı için tarifeden fiyat çekilir
-    const gunlukInp = document.getElementById(`${prefix}_gunlukUcret`);
-    if (gunlukInp && !(Number(gunlukInp.value) > 0)) {
-        const seciliArac = document.getElementById(`${prefix}_aracSelect`);
-        if (seciliArac && seciliArac.value && typeof window.tarifeFiyat === 'function') {
-            const tf = window.tarifeFiyat(getDB(), seciliArac.value, d1Str, days);
-            if (tf && Number(tf.fiyat) > 0) gunlukInp.value = Number(tf.fiyat);
-        }
-    }
-
-    const daily = Number(gunlukInp?.value || 0);
+    const daily = Number(document.getElementById(`${prefix}_gunlukUcret`)?.value || 0);
     const sigortaEk = Number(document.getElementById(`${prefix}_sigortaEk`)?.value || 0);
     const hgsEk = Number(document.getElementById(`${prefix}_hgsEk`)?.value || 0);
     const yakitEk = Number(document.getElementById(`${prefix}_yakitEk`)?.value || 0);
@@ -2340,7 +2321,7 @@ function autoEnsureCari(db, data) {
     if (!ad) return;
     const exists = db.cariler.find(c =>
         (tc && (c.tcNo === tc || c.tcVergiNo === tc || c.vergiNo === tc)) ||
-        (String(c.unvan || [c.ad, c.soyad].filter(Boolean).join(' ')).trim().toLowerCase() === ad.toLowerCase())
+        (String(c.unvan || (c.ad + ' ' + c.soyad)).trim().toLowerCase() === ad.toLowerCase())
     );
     if (!exists) {
         const parts = ad.split(' ');
@@ -2427,6 +2408,7 @@ function saveKira(e) {
         depozito: Number(fd.get('depozito') || 0),
         odemeTipi: fd.get('odemeTipi'),
         toplamTutar: Number(fd.get('toplamTutar')),
+        notlar: fd.get('notlar'),
         ekHizmetler: window.ekFromForm ? window.ekFromForm(e.target) : [],
         onOdeme: Number(fd.get('onOdeme') || 0),
         notlar: [fd.get('notlar'), ...[...fd].filter(([k, v]) => k.startsWith('ozel:') && v).map(([k, v]) => k.slice(5) + ': ' + v)].filter(Boolean).join(' | '),
@@ -2887,7 +2869,7 @@ fAuth.onAuthStateChanged(async u => {
     ME = { id: u.uid, ...d.data() }; attach();
   } catch (e) {
     fAuth.signOut().catch(() => {});
-    loginErr(e && e.code === 'yetkisiz' ? 'Bu hesabın panele erişim yetkisi yok.' : 'Bulut veritabanına erişilemedi. İnterneti kontrol edip tekrar deneyin.');
+    loginErr(e && e.code === 'yetkisiz' ? 'Bu hesabın panele erişim yetkisi yok. Kullanıcı UID: ' + u.uid : 'Bulut veritabanına erişilemedi (' + (e.code || e.message) + ').');
   }
 });
 
@@ -2911,7 +2893,7 @@ window.handleLogin = async function (e) {
     }
   }
   btn.disabled = false;
-  loginErr(!hata ? 'Kullanıcı adı veya şifre hatalı.' : hata.code === 'auth/too-many-requests' ? 'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.' : 'Giriş yapılamadı: internet bağlantısını kontrol edin.');
+  loginErr(!hata ? 'Kullanıcı adı veya şifre hatalı.' : hata.code === 'auth/too-many-requests' ? 'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.' : 'Giriş yapılamadı (' + hata.code + ').');
 };
 window.logout = function () { fAuth.signOut().catch(() => {}); document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; document.getElementById('login-screen').style.display = 'flex'; };
 window.applyRolePermissions = function () {
@@ -4786,7 +4768,7 @@ window.loadPage=function(id){const r=lp.apply(this,arguments);if(currentUser&&ID
 (function(){
 const n=v=>Number(v)||0,tl=v=>Math.round(v).toLocaleString('tr-TR')+' ₺',X=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // Tek gelir/gider tanımı: bütün ekranlar bunu kullanır
-window.GIDER_MI=m=>/gider|muayene|mtv|sigorta_islemleri|lastik|hgs|ceza|otomatik_servis|assistans/i.test(m||'');
+window.GIDER_MI=m=>/gider|muayene|mtv|sigorta_islemleri|arac_lastikleri|assistans/i.test(m||'');
 window.hareketler=db=>{const g=(l,f)=>(l||[]).map(f);return[
  ...tahsilatHareketleri(db),
  ...g((db.digerIslemler||[]).filter(x=>GIDER_MI(x.modul)),x=>[x.tarih,'gider',x.tutar,x.aracPlaka||x.plaka,x.baslik||x.aciklama||'Gider']),
