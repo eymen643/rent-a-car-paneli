@@ -708,20 +708,6 @@ function applyRolePermissions() {
 // ==========================================
 // 3. MENÜ AĞACI
 // ==========================================
-const PERMISSION_MODULES = ["Araçlar", "Kira", "Rezervasyon", "Sigorta & Kasko", "Cariler", "Servis & Bakım", "Baf & Satış İşlemleri", "Filo İşlemleri", "Lastik İşlemleri", "Gider İşlemleri", "Diğer İşlemler", "Tanımlamalar", "Personeller", "Kullanıcılar & Yetkiler", "Ek Modüller"];
-function userHasModule(user, moduleName) {
-    if (isOwnerUser(user)) return true;
-    if (moduleName === 'Kullanıcılar & Yetkiler') return false;
-    return Array.isArray(user && user.modules) && user.modules.includes(moduleName);
-}
-function moduleCheckboxes(selected = [], name = 'modules') {
-    return PERMISSION_MODULES.map((m, i) => {
-        const locked = m === 'Kullanıcılar & Yetkiler';
-        const checked = !locked && selected.includes(m);
-        return `<div class="col-md-4 col-lg-3"><label class="form-check small border rounded p-2 ps-5 h-100"><input class="form-check-input" type="checkbox" name="${name}" value="${m}" ${checked ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="fw-semibold">${m}</span>${locked ? '<small class="d-block text-muted">Yalnızca sistem sahibi</small>' : ''}</label></div>`;
-    }).join('');
-}
-
 const menuTree = [
     {
         title: "Araçlar", icon: "fa-car",
@@ -936,7 +922,6 @@ function renderSidebar() {
     const container = document.getElementById('sidebar-menu-container');
     let html = '';
     menuTree.forEach((cat, idx) => {
-        if (currentUser && !userHasModule(currentUser, cat.title)) return;
         html += `
         <div class="nav-category" data-cat="${cat.title.toLowerCase()}">
             <button class="nav-category-btn" onclick="toggleSubmenu('sub-${idx}')">
@@ -1541,11 +1526,6 @@ function toggleKiraFatura(kiraId, pageId, title) {
 // ==========================================
 function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
     if (!currentUser) return;
-    const owningCategory = menuTree.find(cat => cat.items.some(item => item.id === pageId))?.title;
-    if (!isOwnerUser(currentUser) && (['kullanicilar_yetkiler', 'program_kullanicilari', 'yetki_gruplari'].includes(pageId) || (owningCategory && !userHasModule(currentUser, owningCategory)))) {
-        showToast('Bu bölüme erişim yetkiniz yok.', 'danger');
-        return;
-    }
     document.getElementById('page-title').innerText = title;
     document.getElementById('page-breadcrumb').innerText = `${category} / ${title}`;
     toggleMobileSidebar(false);
@@ -1841,7 +1821,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                     </div>
                     <div class="col-md-2"><label class="form-label small fw-bold">Şube</label><input type="text" name="sube" class="form-control" value="Merkez"></div>
                 </div>
-                <div class="mt-3"><div class="fw-bold small mb-2">Erişebileceği Modüller</div><div class="row g-2">${moduleCheckboxes([])}</div><div class="form-text">Kullanıcılar &amp; Yetkiler bölümü yalnızca sistem sahibi hesabına açıktır.</div></div><div class="mt-3"><button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-user-plus me-1"></i> Kullanıcıyı Kaydet</button></div>
+                <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="yonetici" id="yonChk"><label class="form-check-label small" for="yonChk">Kullanıcılar &amp; Yetkiler bölümünü yönetebilir</label></div><div class="mt-3"><button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-user-plus me-1"></i> Kullanıcıyı Kaydet</button></div>
             </form>
         </div>`}
 
@@ -1849,7 +1829,7 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
             <h6 class="fw-bold mb-2">Kullanıcı Listesi ve Yetkileri (${db.kullanicilar.length})</h6>
             <div class="small text-muted mb-3">Şifreler güvenlik nedeniyle görüntülenemez. Silme yerine "Pasife al" kullanılır.</div>
             <div class="table-responsive"><table class="table table-hover border align-middle">
-                <thead><tr><th>Kullanıcı Adı</th><th>Ad Soyad</th><th>Kademe</th><th>Şube</th><th>Sahip</th><th>Durum</th><th>Modüller</th><th>İşlem</th></tr></thead>
+                <thead><tr><th>Kullanıcı Adı</th><th>Ad Soyad</th><th>Kademe</th><th>Şube</th><th>Yönetici</th><th>Durum</th><th>İşlem</th></tr></thead>
                 <tbody>${db.kullanicilar.map(u => {
                     const x = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
                     const ben = u.id === currentUser.id, pasif = u.durum === 'Pasif';
@@ -1858,9 +1838,8 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                         <td><input data-f="adSoyad" class="form-control form-control-sm" style="min-width:130px" value="${x(u.adSoyad)}"></td>
                         <td><select data-f="kademe" class="form-select form-select-sm" style="min-width:150px" ${ben ? 'disabled' : ''}>${Object.keys(KADEME_SEVIYE).map(k => `<option ${u.kademe === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
                         <td><input data-f="sube" class="form-control form-control-sm" style="min-width:100px" value="${x(u.sube || 'Merkez')}"></td>
-                        <td><span class="badge ${isOwnerUser(u) ? 'bg-primary' : 'bg-secondary'}">${isOwnerUser(u) ? 'Sistem Sahibi' : 'Standart Kullanıcı'}</span></td>
+                        <td class="text-center"><input type="checkbox" data-f="yonetici" class="form-check-input" ${u.yonetici ? 'checked' : ''} ${ben ? 'disabled' : ''}></td>
                         <td><span class="badge ${pasif ? 'bg-secondary' : 'bg-success'}">${pasif ? 'Pasif' : 'Aktif'}</span></td>
-                        <td><details><summary class="small fw-semibold">Modüllerini seç</summary><div class="row g-1 mt-2" style="min-width:280px">${PERMISSION_MODULES.map(m => { const locked = m === 'Kullanıcılar & Yetkiler'; const checked = !locked && Array.isArray(u.modules) && u.modules.includes(m); return `<div class="col-12"><label class="form-check small"><input class="form-check-input" type="checkbox" data-module="${m}" ${checked ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="form-check-label">${m}${locked ? ' (yalnızca sistem sahibi)' : ''}</span></label></div>`; }).join('')}</div></details></td>
                         <td class="text-nowrap"><button class="btn btn-sm btn-primary" onclick="kullaniciGuncelle(this,'${x(u.id)}')">Kaydet</button>
                         ${ben ? '' : `<button class="btn btn-sm btn-outline-${pasif ? 'success' : 'danger'}" onclick="kullaniciGuncelle(this,'${x(u.id)}',true)">${pasif ? 'Aktif et' : 'Pasife al'}</button>`}</td>
                     </tr>`;
@@ -2748,8 +2727,7 @@ firebase.initializeApp(FIREBASE_CONFIG);
 const fAuth = firebase.auth(), fs = firebase.firestore();
 const fbMail = u => normUser(u) + '@maslan.app';
 const fbPass = p => { p = normPass(p); return p.length < 8 ? p + '#Maslan26' : p; };
-const isOwnerUser = u => !!u && normUser(u.kullaniciAdi) === 'master';
-const canManageUsers = u => isOwnerUser(u);
+const canManageUsers = u => !!u && u.yonetici === true;
 const DEF = createDefaultDB();
 let CACHE = null, MAPS = {}, BASE = {}, ME = null, ready = false, unsubs = [], lastLP = null, dirty = false, pending = null;
 const cl = o => JSON.parse(JSON.stringify(o));
@@ -2766,7 +2744,7 @@ window.saveDB = function (db) {
 const uid2 = () => Date.now().toString() + Math.random().toString(36).slice(2, 5);
 const refOf = (t, id) => t === 'kullanicilar' ? fs.collection('profil').doc(id) : fs.collection('kayit').doc(t + '__' + id);
 const payOf = (t, r, i) => t === 'kullanicilar'
-  ? { kullaniciAdi: r.kullaniciAdi, adSoyad: r.adSoyad || '', kademe: r.kademe || 'Kiralama Personeli', sube: r.sube || 'Merkez', durum: r.durum || 'Aktif', aktif: r.durum !== 'Pasif', yonetici: normUser(r.kullaniciAdi) === 'master', modules: Array.isArray(r.modules) ? r.modules.filter(m => PERMISSION_MODULES.includes(m) && m !== 'Kullanıcılar & Yetkiler') : [] }
+  ? { kullaniciAdi: r.kullaniciAdi, adSoyad: r.adSoyad || '', kademe: r.kademe || 'Master', sube: r.sube || 'Merkez', durum: r.durum || 'Aktif', aktif: r.durum !== 'Pasif', yonetici: !!r.yonetici }
   : { t, o: i, d: JSON.stringify(r) };
 
 async function push(db) {
@@ -2833,7 +2811,7 @@ function attach() {
   unsubs.push(fs.collection('profil').doc(ME.id).onSnapshot(s => {
     const p = s.data();
     if (!p || p.aktif !== true) { fAuth.signOut().then(() => loginErr('Hesabınız pasife alındı.')); return; }
-    if (p.kademe !== ME.kademe || JSON.stringify(p.modules || []) !== JSON.stringify(ME.modules || []) || isOwnerUser(ME) !== isOwnerUser({ ...ME, ...p })) location.reload();
+    if (p.kademe !== ME.kademe || p.yonetici !== ME.yonetici) location.reload();
   }, () => {}));
   const first = { k: false, m: false, p: !canManageUsers(ME) };
   const tryReady = () => { if (first.k && first.m && first.p && !ready) finish(); };
@@ -2888,7 +2866,7 @@ fAuth.onAuthStateChanged(async u => {
     let d = await fs.collection('profil').doc(u.uid).get();
     for (let i = 0; !d.exists && i < 5; i++) { await new Promise(r => setTimeout(r, 300)); d = await fs.collection('profil').doc(u.uid).get(); }
     if (!d.exists || d.data().aktif !== true) throw { code: 'yetkisiz' };
-    ME = { id: u.uid, ...d.data() }; ME.yonetici = isOwnerUser(ME); attach();
+    ME = { id: u.uid, ...d.data() }; attach();
   } catch (e) {
     fAuth.signOut().catch(() => {});
     loginErr(e && e.code === 'yetkisiz' ? 'Bu hesabın panele erişim yetkisi yok.' : 'Bulut veritabanına erişilemedi. İnterneti kontrol edip tekrar deneyin.');
@@ -2922,7 +2900,6 @@ window.applyRolePermissions = function () {
   const yon = canManageUsers(currentUser);
   document.querySelectorAll('.master-only').forEach(el => el.style.display = yon ? '' : 'none');
   document.querySelectorAll('[onclick*="kullanicilar_yetkiler"],[onclick*="program_kullanicilari"],[onclick*="yetki_gruplari"]').forEach(el => { if (!yon) el.style.display = 'none'; });
-  renderSidebar();
 };
 window.saveKullanici = async function (e) {
   e.preventDefault(); if (!canManageUsers(currentUser)) return;
@@ -2932,7 +2909,7 @@ window.saveKullanici = async function (e) {
   let yeni = null;
   try {
     yeni = (await sec.auth().createUserWithEmailAndPassword(fbMail(ad), fbPass(sf))).user;
-    await fs.collection('profil').doc(yeni.uid).set({ kullaniciAdi: ad, adSoyad: String(fd.get('adSoyad') || '').trim(), kademe: String(fd.get('kademe')), sube: String(fd.get('sube') || 'Merkez'), durum: 'Aktif', aktif: true, yonetici: false, modules: fd.getAll('modules').filter(m => PERMISSION_MODULES.includes(m) && m !== 'Kullanıcılar & Yetkiler') });
+    await fs.collection('profil').doc(yeni.uid).set({ kullaniciAdi: ad, adSoyad: String(fd.get('adSoyad') || '').trim(), kademe: String(fd.get('kademe')), sube: String(fd.get('sube') || 'Merkez'), durum: 'Aktif', aktif: true, yonetici: !!fd.get('yonetici') });
     prompt(ad + ' eklendi. Bilgileri şimdi kopyalayın, şifre sonra gösterilemez:', 'Kullanıcı: ' + ad + '  Şifre: ' + sf); loadPage('kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler', 'Kullanıcılar & Yetkiler');
   } catch (x) {
     if (yeni) await yeni.delete().catch(() => {});
@@ -2944,8 +2921,8 @@ window.kullaniciGuncelle = async function (btn, id, durumDegistir) {
   const tr = btn.closest('tr'), v = n => tr.querySelector('[data-f="' + n + '"]');
   const u = getDB().kullanicilar.find(x => x.id === id); if (!u) return;
   const kendisi = id === currentUser.id;
-  const yeni = { adSoyad: v('adSoyad').value.trim(), sube: v('sube').value.trim() || 'Merkez', modules: [...tr.querySelectorAll('[data-module]:checked')].map(i => i.dataset.module).filter(m => PERMISSION_MODULES.includes(m) && m !== 'Kullanıcılar & Yetkiler') };
-  if (!kendisi) { yeni.kademe = v('kademe').value; yeni.yonetici = false; }
+  const yeni = { adSoyad: v('adSoyad').value.trim(), sube: v('sube').value.trim() || 'Merkez' };
+  if (!kendisi) { yeni.kademe = v('kademe').value; yeni.yonetici = v('yonetici').checked; }
   if (durumDegistir) {
     if (kendisi || !confirm(u.kullaniciAdi + (u.durum === 'Pasif' ? ' aktif edilsin mi?' : ' pasife alınsın mı? Açık oturumu kapanır.'))) return;
     yeni.aktif = u.durum === 'Pasif'; yeni.durum = yeni.aktif ? 'Aktif' : 'Pasif';
