@@ -2237,7 +2237,7 @@ function calcCloseExtra() {
     const asimKm = k.kmLimit ? Math.max(0, (km - Number(k.cikisKm || 0)) - Number(k.kmLimit) * gun) : 0;
     const kmUcret = asimKm * Number(k.kmAsimUcret || 0);
     const gec = Math.max(0, dd(k.donusTarih, dTar));
-    const gecUcret = gec * Number(k.gunlukUcret || 0);
+    const gecUcret = gec * (Number(k.gunlukUcret || 0) + (k.ekHizmetler || []).reduce((t, x) => t + (x.tip === 'Tek Seferlik' ? 0 : Number(x.ucret || 0) * Number(x.adet || 1)), 0));
     document.getElementById('closeEkstraUcret').value = kmUcret + gecUcret;
     document.getElementById('closeEkstraNot').innerText = `Öneri: KM aşımı ${asimKm} km = ${kmUcret} ₺ • Gecikme ${gec} gün = ${gecUcret} ₺ (değiştirebilirsiniz)`;
 }
@@ -2351,6 +2351,8 @@ function autoEnsureCari(db, data) {
     }
 }
 
+function yeniNo(p,L,k){let n;do n=p+Math.floor(10000+Math.random()*90000);while((L||[]).some(x=>x[k]===n));return n;}
+
 function saveKira(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2385,7 +2387,7 @@ function saveKira(e) {
     db.kiralar.push({
         ...extraFields(fd),
         id: Date.now().toString(),
-        sozlesmeNo: 'KRA-' + Math.floor(10000 + Math.random() * 90000),
+        sozlesmeNo: yeniNo('KRA-',db.kiralar,'sozlesmeNo'),
         aracId: arac.id,
         plaka: arac.plaka,
         aracLabel: formatAracFullLabel(arac),
@@ -2446,7 +2448,7 @@ function saveRezervasyon(e) {
     db.rezervasyonlar.push({
         ...extraFields(fd),
         id: Date.now().toString(),
-        rezNo: 'REZ-' + Math.floor(10000 + Math.random() * 90000),
+        rezNo: yeniNo('REZ-',db.rezervasyonlar,'rezNo'),
         aracId: arac ? arac.id : '',
         plaka: arac ? arac.plaka : '',
         aracLabel: arac ? formatAracFullLabel(arac) : fd.get('aracGrup'),
@@ -2514,12 +2516,14 @@ function confirmCloseKira(e) {
     const db = getDB();
     const kira = db.kiralar.find(k => k.id === kiraId);
     if (kira) {
+        if (kira.durum !== 'Açık') { showToast('Bu sözleşme zaten kapatılmış.', 'danger'); return; }
         if (donusKm < Number(kira.cikisKm || 0)) { showToast('Dönüş KM, çıkış KM değerinden küçük olamaz.', 'danger'); return; }
         if (donusTarih < kira.cikisTarih) { showToast('Dönüş tarihi çıkış tarihinden önce olamaz.', 'danger'); return; }
         kira.durum = 'Kapalı';
         kira.gercekDonusTarih = donusTarih;
         kira.donusKm = donusKm;
         kira.toplamTutar = Number(kira.toplamTutar) + ekstra;
+        kira.kapanisEkUcret = ekstra;
         kira.teslimNotu = not;
         kira.donusYakit = document.getElementById('closeYakit').value;
         const cf = document.getElementById('closeFatura');
@@ -2527,12 +2531,12 @@ function confirmCloseKira(e) {
 
         const arac = db.araclar.find(a => a.id === kira.aracId);
         if (arac) {
-            arac.durum = 'Boş';
+            if (arac.durum === 'Kirada' && !db.kiralar.some(x => x.aracId === arac.id && x.durum === 'Açık')) arac.durum = 'Boş';
             if (donusKm > arac.km) arac.km = donusKm;
         }
         saveDB(db);
         bootstrap.Modal.getInstance(document.getElementById('closeKiraModal')).hide();
-        showToast(`${kira.plaka} boşa alındı.`);
+        showToast(`${kira.plaka} sözleşmesi kapatıldı.`);
         loadPage('dashboard', 'Ana Sayfa / Kontrol Paneli');
     }
 }
