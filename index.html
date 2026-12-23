@@ -2411,6 +2411,7 @@ function saveKira(e) {
         notlar: fd.get('notlar'),
         ekHizmetler: window.ekFromForm ? window.ekFromForm(e.target) : [],
         onOdeme: Number(fd.get('onOdeme') || 0),
+        notlar: [fd.get('notlar'), ...[...fd].filter(([k, v]) => k.startsWith('ozel:') && v).map(([k, v]) => k.slice(5) + ': ' + v)].filter(Boolean).join(' | '),
         rezId: window.__rezConvActive || '',
         faturaKesildi: fd.get('faturaKesildi') === 'on',
         personel: currentUser.kullaniciAdi,
@@ -2909,7 +2910,7 @@ window.saveKullanici = async function (e) {
   try {
     yeni = (await sec.auth().createUserWithEmailAndPassword(fbMail(ad), fbPass(sf))).user;
     await fs.collection('profil').doc(yeni.uid).set({ kullaniciAdi: ad, adSoyad: String(fd.get('adSoyad') || '').trim(), kademe: String(fd.get('kademe')), sube: String(fd.get('sube') || 'Merkez'), durum: 'Aktif', aktif: true, yonetici: !!fd.get('yonetici') });
-    showToast(ad + ' eklendi.'); loadPage('kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler', 'Kullanıcılar & Yetkiler');
+    prompt(ad + ' eklendi. Bilgileri şimdi kopyalayın, şifre sonra gösterilemez:', 'Kullanıcı: ' + ad + '  Şifre: ' + sf); loadPage('kullanicilar_yetkiler', 'Kullanıcılar & Yetkiler', 'Kullanıcılar & Yetkiler');
   } catch (x) {
     if (yeni) await yeni.delete().catch(() => {});
     showToast(x.code === 'auth/email-already-in-use' ? 'Bu kullanıcı adı Firebase\'de zaten kayıtlı.' : 'Eklenemedi: ' + (x.code || x.message), 'danger');
@@ -5042,6 +5043,18 @@ window.loadPage=function(id){const r=lp.apply(this,arguments);
   if(s){m.forEach(a=>a.classList.remove('active'));s.classList.add('active');s.parentElement.classList.add('open');}
   return r;};
 })();
+</script>
+<script>
+window.kiraAyarKaydet=b=>{const db=getDB(),A={};b.parentElement.querySelectorAll('[data-k]').forEach(i=>A[i.dataset.k]=i.value.trim());db.kiraAyar=A;saveDB(db);showToast('Kira ayarları kaydedildi.');loadPage('yeni_kira','Yeni Kira Sözleşmesi','Kira');};
+new MutationObserver(()=>{
+document.querySelectorAll('input[type=password]:not([data-g]):not(#loginPass)').forEach(i=>{i.dataset.g=1;i.insertAdjacentHTML('afterend','<label class="small d-block"><input type="checkbox" onchange="this.parentNode.previousElementSibling.type=this.checked?\'text\':\'password\'"> Şifreyi göster</label>');});
+const f=document.querySelector('#app-workspace form[onsubmit*="saveKira"]:not([data-o])');if(!f)return;f.dataset.o=1;
+const A=getDB().kiraAyar||{},q=v=>String(v??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),al=A.alanlar??'KABİS Bildirim No';
+['kmLimit','kmAsimUcret','depozito'].forEach(n=>{const i=f.elements[n];if(A[n]&&i&&i.value===i.defaultValue)i.value=A[n];});
+const s=f.querySelector('[type=submit]'),h='<div class="row g-2 mb-3">'+al.split(',').map(x=>x.trim()).filter(Boolean).map(x=>'<div class="col-md-4"><label class="form-label small">'+q(x)+'</label><input class="form-control" name="ozel:'+q(x)+'"></div>').join('')+'</div>';
+if(s)(s.parentElement===f?s:s.parentElement).insertAdjacentHTML('beforebegin',h);else f.insertAdjacentHTML('beforeend',h);
+if(currentUser&&currentUser.yonetici)f.insertAdjacentHTML('beforebegin','<details class="card-panel mb-3"><summary class="fw-bold">Kira formunu özelleştir</summary>'+[['kmLimit','Günlük KM limiti'],['kmAsimUcret','KM aşım ücreti'],['depozito','Varsayılan depozito'],['alanlar','Ek alanlar (virgülle ayırın)']].map(([k,l])=>'<label class="small d-block mt-2">'+l+'<input data-k="'+k+'" class="form-control form-control-sm" value="'+q(k==='alanlar'?al:A[k])+'"></label>').join('')+'<button type="button" class="btn btn-sm btn-primary mt-2" onclick="kiraAyarKaydet(this)">Kaydet</button></details>');
+}).observe(document.body,{childList:true,subtree:true});
 </script>
 </body>
 </html>
