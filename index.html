@@ -1198,7 +1198,7 @@ function buildDetailedRentalOrRezForm(mode, db, today, prefill = null) {
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Teslim Şubesi</label>
-                            <select name="teslimSube" class="form-select"><option>Merkez Ofis</option><option>Havalimanı Şube</option><option>Otogar Şube</option><option>Adrese Teslim (Vale)</option></select>
+                            <select name="teslimSube" class="form-select"><option>Merkez Ofis</option><option>Havalimanı Şube</option><option>Otogar Şube</option><option>Adrese Teslim</option></select>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Alış Noktası / Adres Detayı</label>
@@ -1815,8 +1815,6 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                             <option value="Master">Master (Tam Yetki)</option>
                             <option value="Şube Müdürü">Şube Müdürü</option>
                             <option value="Kiralama Personeli">Kiralama Personeli</option>
-                            <option value="Muhasebe">Muhasebe</option>
-                            <option value="Saha / Vale">Saha / Vale</option>
                         </select>
                     </div>
                     <div class="col-md-2"><label class="form-label small fw-bold">Şube</label><input type="text" name="sube" class="form-control" value="Merkez"></div>
@@ -2638,7 +2636,7 @@ function saveDynamicModule(e, modulId, title) {
 }
 
 function deleteItem(dbTable, id, pageId, title) {
-    if (currentUser && getKademeSeviye(currentUser.kademe) < 40) { showToast('Silme yetkiniz yok (Saha / Vale kademesi).', 'danger'); return; }
+    if (currentUser && getKademeSeviye(currentUser.kademe) < 40) { showToast('Silme yetkiniz yok.', 'danger'); return; }
     if (!confirm('Kayıt silinsin mi?')) return;
     const db = getDB();
     db[dbTable] = db[dbTable].filter(item => item.id !== id);
@@ -2869,7 +2867,7 @@ fAuth.onAuthStateChanged(async u => {
     ME = { id: u.uid, ...d.data() }; attach();
   } catch (e) {
     fAuth.signOut().catch(() => {});
-    loginErr(e && e.code === 'yetkisiz' ? 'Bu hesabın panele erişim yetkisi yok. Kullanıcı UID: ' + u.uid : 'Bulut veritabanına erişilemedi (' + (e.code || e.message) + ').');
+    loginErr(e && e.code === 'yetkisiz' ? 'Bu hesabın panele erişim yetkisi yok.' : 'Bulut veritabanına erişilemedi. İnterneti kontrol edip tekrar deneyin.');
   }
 });
 
@@ -2893,7 +2891,7 @@ window.handleLogin = async function (e) {
     }
   }
   btn.disabled = false;
-  loginErr(!hata ? 'Kullanıcı adı veya şifre hatalı.' : hata.code === 'auth/too-many-requests' ? 'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.' : 'Giriş yapılamadı (' + hata.code + ').');
+  loginErr(!hata ? 'Kullanıcı adı veya şifre hatalı.' : hata.code === 'auth/too-many-requests' ? 'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.' : 'Giriş yapılamadı: internet bağlantısını kontrol edin.');
 };
 window.logout = function () { fAuth.signOut().catch(() => {}); document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; document.getElementById('login-screen').style.display = 'flex'; };
 window.applyRolePermissions = function () {
@@ -4852,9 +4850,9 @@ function ciz(){
  document.getElementById('app-workspace').innerHTML=renderBackHomeBar()+`<div class="an">
  <div class="an-bar"><div class="btn-group flex-wrap">${Object.entries(M).map(([k,v])=>btn(v,mod===k,`anSec('${k}')`)).join('')}</div>${sec}</div>
  <h5 class="fw-bold">${baslik}</h5>
- <div class="an-hero">${kart('Net kazanç',tl(gl-gd),fark(gl-gd,pg-px))}${kart('Tahsilat',tl(gl),fark(gl,pg))}${kart('Gider',tl(gd),fark(gd,px))}</div>
+ <div class="an-hero">${kart('Net kazanç',tl(gl-gd),fark(gl-gd,pg-px))}${kart('Gelir',tl(gl),fark(gl,pg))}${kart('Gider',tl(gd),fark(gd,px))}</div>
  <div class="an-alt">${kart('Kiralama',adet)}${kart('Doluluk','%'+dolu.toLocaleString('tr-TR',{maximumFractionDigits:1}))}${kart('Sözleşme tutarı (tahakkuk)',tl(Object.values(G).reduce((s,v)=>s+v.ciro,0)))}${kart('Ortalama kiralama',adet?tl(Object.values(G).reduce((s,v)=>s+v.ciro,0)/adet):'—')}${kart('Toplam alacak',tl(alacaklar(db).reduce((s,x)=>s+x.kalan,0)),'tüm sözleşmeler, şu an')}${kart('Tutulan depozito',tl(depozitoToplam(db)),'gelir sayılmaz')}</div>
- <div class="card-panel mb-3"><div class="fw-bold mb-2"><span style="color:#16a34a">■ Tahsilat</span> <span class="ms-2" style="color:#ef4444">■ Gider</span> <span class="ms-2" style="color:#2563eb">● Net</span> <small class="text-muted fw-normal ms-2">Ayrıntı için sütuna tıklayın</small></div><div style="overflow-x:auto"><svg viewBox="0 0 ${W} 236" style="width:100%;min-width:${Math.min(W,1400)}px;font-size:11px;fill:#64748b">${c}</svg></div></div>
+ <div class="card-panel mb-3"><div class="fw-bold mb-2"><span style="color:#16a34a">■ Gelir</span> <span class="ms-2" style="color:#ef4444">■ Gider</span> <span class="ms-2" style="color:#2563eb">● Net</span> <small class="text-muted fw-normal ms-2">Ayrıntı için sütuna tıklayın</small></div><div style="overflow-x:auto"><svg viewBox="0 0 ${W} 236" style="width:100%;min-width:${Math.min(W,1400)}px;font-size:11px;fill:#64748b">${c}</svg></div></div>
  <div class="row g-3 mb-3"><div class="col-lg-7"><div class="card-panel h-100"><h6 class="fw-bold">Araç performansı</h6>${tablo(['Plaka','Kiralama','Dolu gün','Sözleşme','Tahsilat','Gider','Net'],V.map(v=>`<tr><td><b>${X(v.p)}</b></td><td>${v.k}</td><td>${v.d.size}</td><td>${tl(v.ciro)}</td><td>${tl(v.gelir)}</td><td>${tl(v.gider)}</td><td class="fw-bold ${v.gelir<v.gider?'text-danger':'text-success'}">${tl(v.gelir-v.gider)}</td></tr>`).join(''),'Bu dönemde araç hareketi yok.')}<div class="small text-muted mt-2">Hareketi olmayan araç: ${A.length-V.length}</div></div></div>
  <div class="col-lg-5"><div class="card-panel h-100"><h6 class="fw-bold">Filo şu an (${A.length} araç)</h6><div class="d-flex rounded overflow-hidden mb-2" style="height:12px;background:#e2e8f0">${durum.map(d=>`<div style="flex:${d[1]} 0 0;background:${d[2]}"></div>`).join('')}</div>${durum.map(([l,s,r,id])=>`<button type="button" class="btn btn-sm btn-link text-decoration-none ps-0 me-2" style="color:${r}" onclick="loadPage('${id}','${l} Araçlar')">${l}: <b>${s}</b></button>`).join('')}${O.join('')}</div></div></div>
  ${analizEk(db,Object.values(G))}
@@ -4980,9 +4978,8 @@ const liste=(db,k,m)=>(m||grupla(db))[k.id]||eski(k);
 const net=(l,a,b)=>para(l.filter(o=>!o.iptal).reduce((s,o)=>s+(o.tur===a?n(o.tutar):o.tur===b?-n(o.tutar):0),0));
 const alinan=l=>net(l,'tahsilat','iade'), depo=l=>net(l,'depozito','depozito_iade');
 window.tahsilatHareketleri=db=>{const m=grupla(db),R=[];
-  (db.kiralar||[]).forEach(k=>liste(db,k,m).forEach(o=>{if(o.iptal||(o.tur!=='tahsilat'&&o.tur!=='iade'))return;
-    R.push([o.tarih,'gelir',o.tur==='iade'?-n(o.tutar):n(o.tutar),k.plaka,(k.musteriAd||'')+' / '+(k.sozlesmeNo||'')+' / '+(o.yontem||'')]);}));
-  (db.rezervasyonlar||[]).forEach(r=>{if(r.durum==='Açık'&&n(r.onOdeme)>0)R.push([rezGunu(r.id),'gelir',n(r.onOdeme),r.plaka,(r.musteriAd||'')+' / '+(r.rezNo||'')+' ön ödeme']);});
+  (db.kiralar||[]).forEach(k=>{const x=k.durum==='İptal';R.push([k.cikisTarih,'gelir',x?alinan(liste(db,k,m)):n(k.toplamTutar),k.plaka,(k.musteriAd||'')+' / '+(k.sozlesmeNo||'')+(x?' / iptal, tahsil edilen':'')]);});
+(db.rezervasyonlar||[]).forEach(r=>{if(r.durum==='Açık'&&n(r.onOdeme)>0)R.push([rezGunu(r.id),'gelir',n(r.onOdeme),r.plaka,(r.musteriAd||'')+' / '+(r.rezNo||'')+' ön ödeme']);});
   return R;};
 const rezGunu=id=>{const d=new Date(Number(String(id).slice(0,13)));return isNaN(d)?'':[d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('-');};
 window.alacaklar=db=>{const m=grupla(db);return (db.kiralar||[]).filter(k=>k.durum!=='İptal').map(k=>({k,kalan:para(n(k.toplamTutar)-alinan(liste(db,k,m)))})).filter(x=>x.kalan>0).sort((a,b)=>b.kalan-a.kalan);};
@@ -5033,7 +5030,7 @@ window.odemeIptal=(id,oid)=>{if(getKademeSeviye(currentUser.kademe)<40)return sh
 window.analizEk=(db,V)=>{const A=alacaklar(db),B=(db.sigortalar||[]).filter(s=>s.odemeDurumu&&s.odemeDurumu!=='Ödendi');
   const kart=(b,s,bos)=>`<div class="col-lg-6"><div class="card-panel h-100"><h6 class="fw-bold">${b}</h6><div class="table-responsive" style="max-height:300px"><table class="table table-sm mb-0">${s||`<tr><td class="text-muted">${bos}</td></tr>`}</table></div></div></div>`;
   const ilk=a=>V.filter(v=>v[a]>0).sort((x,y)=>y[a]-x[a]).slice(0,5).map(v=>`<tr><td>${X(v.p)}</td><td class="text-end">${tl(v[a])}</td></tr>`).join('');
-  return `<div class="row g-3 mb-3">${kart('En çok tahsilat getiren araçlar',ilk('gelir'),'Bu dönemde veri yok')}${kart('En çok gider oluşturan araçlar',ilk('gider'),'Bu dönemde veri yok')}
+  return `<div class="row g-3 mb-3">${kart('En çok gelir getiren araçlar',ilk('gelir'),'Bu dönemde veri yok')}${kart('En çok gider oluşturan araçlar',ilk('gider'),'Bu dönemde veri yok')}
   ${kart('Tahsil edilmemiş alacaklar',A.map(({k,kalan})=>`<tr><td>${X(k.sozlesmeNo)}<div class="small text-muted">${X(k.musteriAd)} • ${X(k.plaka)}</div></td><td class="text-end fw-bold">${tl(kalan)}</td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-success" onclick="odemeAc('${X(k.id)}')">Ödeme</button></td></tr>`).join(''),'Alacak yok')}
   ${kart('Ödemesi bekleyen poliçeler',B.map(s=>`<tr><td>${X(s.plaka)} • ${X(s.tur)}<div class="small text-muted">${X(s.odemeDurumu)}</div></td><td class="text-end">${tl(s.tutar)}</td></tr>`).join(''),'Bekleyen poliçe yok')}</div>`;};
 
@@ -5055,6 +5052,35 @@ const s=f.querySelector('[type=submit]'),h='<div class="row g-2 mb-3">'+al.split
 if(s)(s.parentElement===f?s:s.parentElement).insertAdjacentHTML('beforebegin',h);else f.insertAdjacentHTML('beforeend',h);
 if(currentUser&&currentUser.yonetici)f.insertAdjacentHTML('beforebegin','<details class="card-panel mb-3"><summary class="fw-bold">Kira formunu özelleştir</summary>'+[['kmLimit','Günlük KM limiti'],['kmAsimUcret','KM aşım ücreti'],['depozito','Varsayılan depozito'],['alanlar','Ek alanlar (virgülle ayırın)']].map(([k,l])=>'<label class="small d-block mt-2">'+l+'<input data-k="'+k+'" class="form-control form-control-sm" value="'+q(k==='alanlar'?al:A[k])+'"></label>').join('')+'<button type="button" class="btn btn-sm btn-primary mt-2" onclick="kiraAyarKaydet(this)">Kaydet</button></details>');
 }).observe(document.body,{childList:true,subtree:true});
+</script>
+<script>
+// ===== MENÜ SEÇİMİ =====
+(function(){
+const st=document.head.appendChild(document.createElement('style'));
+const gizli=()=>String(getDB().menuGizli||'').split(',').filter(Boolean);
+const ogeler=c=>c.items.filter(i=>!i.divider);
+function uygula(){const g=gizli();
+const css=g.map(id=>`#sidebar .submenu-item[data-id="${id}"]{display:none!important}`);
+menuTree.forEach(c=>{if(ogeler(c).every(i=>g.includes(i.id)))css.push(`#sidebar .nav-category[data-cat="${c.title.toLowerCase()}"]{display:none!important}`);});
+const t=css.join('');if(st.textContent!==t)st.textContent=t;}
+window.menuSecimAc=()=>{
+if(!currentUser||!canManageUsers(currentUser))return showToast('Bu ayarı yalnızca yönetici değiştirebilir.','danger');
+const g=gizli();
+document.body.insertAdjacentHTML('beforeend',`<div id="menuPencere" style="position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,.6);overflow:auto;padding:12px"><div class="card-panel mx-auto" style="max-width:860px"><h5 class="fw-bold">Menü Seçimi</h5><p class="small text-muted">Tikli olanlar menüde görünür. Gizlemek kayıtlarınızı silmez.</p><button class="btn btn-sm btn-outline-secondary me-2" data-t="1">Hepsini seç</button><button class="btn btn-sm btn-outline-secondary" data-t="0">Hepsini kaldır</button><div class="row g-2 my-2">${menuTree.map(c=>`<div class="col-md-4 mgrup"><div class="border rounded p-2 h-100"><label class="fw-bold d-block"><input type="checkbox" class="mk me-1">${c.title}</label>${ogeler(c).map(i=>`<label class="d-block small ms-3"><input type="checkbox" class="mi me-1" value="${i.id}" ${g.includes(i.id)?'':'checked'}>${i.label}</label>`).join('')}</div></div>`).join('')}</div><button class="btn btn-success me-2" data-a="kaydet">Kaydet</button><button class="btn btn-light" data-a="kapat">Vazgeç</button></div></div>`);
+const p=document.getElementById('menuPencere');
+const esle=()=>p.querySelectorAll('.mgrup').forEach(k=>{const a=[...k.querySelectorAll('.mi')],n=a.filter(x=>x.checked).length,h=k.querySelector('.mk');h.checked=n===a.length;h.indeterminate=n>0&&n<a.length;});
+esle();
+p.onchange=e=>{if(e.target.classList.contains('mk'))e.target.closest('.mgrup').querySelectorAll('.mi').forEach(x=>x.checked=e.target.checked);esle();};
+p.onclick=e=>{const d=e.target.dataset;
+if(d.t){p.querySelectorAll('.mi').forEach(x=>x.checked=d.t==='1');esle();}
+if(d.a==='kapat')p.remove();
+if(d.a==='kaydet'){const db=getDB();db.menuGizli=[...p.querySelectorAll('.mi:not(:checked)')].map(x=>x.value).join(',');saveDB(db);p.remove();uygula();showToast('Menü kaydedildi.');}};};
+const c=document.getElementById('sidebar-menu-container');
+c.insertAdjacentHTML('beforebegin','<button type="button" class="btn btn-sm btn-outline-light m-2" onclick="menuSecimAc()">☑ Menü Seçimi</button>');
+const lp=window.loadPage;window.loadPage=function(){const r=lp.apply(this,arguments);uygula();return r;};
+new MutationObserver(uygula).observe(c,{childList:true});
+setInterval(uygula,3000);
+})();
 </script>
 </body>
 </html>
