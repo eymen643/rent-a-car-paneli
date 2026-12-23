@@ -624,6 +624,7 @@ function createDefaultDB() {
         personeller: [],
         tarifeDonemleri: [],
         tarifeler: [],
+        odemeler: [],
         kullanicilar: []
     };
 }
@@ -2138,6 +2139,7 @@ function renderKiraTable(list, showActions = false, pageId = '', title = '') {
                                 : (k.durum === 'Açık' ? `<span class="badge bg-warning text-dark">Kirada</span>` : `<span class="badge bg-secondary">Kapalı</span>`)}
                         </td>
                         ${showActions ? `<td>
+                            <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="odemeAc('${k.id}')"><i class="fa-solid fa-money-bill-wave me-1"></i>Ödeme</button>
                             ${k.durum === 'Açık' ? `<button class="btn btn-sm btn-success fw-bold me-1" onclick="openCloseKiraModal('${k.id}')"><i class="fa-solid fa-key me-1"></i>Boşa Al</button><button class="btn btn-sm btn-outline-primary me-1" title="Süreyi Uzat" onclick="sureUzat('${k.id}')"><i class="fa-solid fa-calendar-plus"></i></button>` : ''}
                             <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kiralar', '${k.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
                         </td>` : ''}
@@ -3226,7 +3228,7 @@ window.ekFinans=function(ay){
  const gelir=kira+ek,gider=gid+srv+hsr,net=gelir-gider,dep=K.filter(k=>k.durum==='Açık').reduce((t,k)=>t+num(k.depozito),0);
  const row=(n,v,c)=>`<tr><td>${n}</td><td class="text-end ${c||''}">${TL(v)}</td></tr>`;
  ws.innerHTML=`<div class="card-panel mb-3"><div class="d-flex gap-2 align-items-center mb-3 flex-wrap"><label class="small fw-bold">Dönem:</label><input type="month" class="form-control form-control-sm" style="max-width:180px" value="${ay}" onchange="ekFinans(this.value)"><button class="btn btn-sm btn-outline-dark" onclick="ekFinans('')">Tümü</button><small class="text-muted">Kira geliri sözleşme çıkış tarihine göre sayılır.</small></div>
- <table class="table border mb-0"><tbody>${row('Kira Bedeli (kapanış ek ücretleri dahil)',kira)}${row('Ek Hizmet Geliri',ek)}${row('<b>TOPLAM GELİR</b>',gelir,'fw-bold')}${row('Gider İşlemleri',gid)}${row('Servis & Bakım',srv)}${row('Hasar Maliyeti',hsr)}${row('<b>TOPLAM GİDER</b>',gider,'fw-bold')}${row('<b>NET (Gelir − Gider)</b>',net,net<0?'fw-bold text-danger':'fw-bold text-success')}</tbody></table>
+ <table class="table border mb-0"><tbody>${row('Kira Bedeli (kapanış ek ücretleri dahil)',kira)}${row('Ek Hizmet Geliri',ek)}${row('<b>TOPLAM SÖZLEŞME BEDELİ (tahsil edilmemiş dahil)</b>',gelir,'fw-bold')}${row('Gider İşlemleri',gid)}${row('Servis & Bakım',srv)}${row('Hasar Maliyeti',hsr)}${row('<b>TOPLAM GİDER</b>',gider,'fw-bold')}${row('<b>NET (Gelir − Gider)</b>',net,net<0?'fw-bold text-danger':'fw-bold text-success')}</tbody></table>
  <small class="text-muted d-block mt-2">Açık sözleşmelerde tutulan depozito: ${TL(dep)} (gelir sayılmaz). Aynı masrafı hem Servis hem Hasar'a girdiysen iki kez sayılır.</small></div>
  <div class="card-panel"><h6 class="fw-bold">Kira Sözleşmeleri (${K.length})</h6><div class="table-responsive"><table class="table table-sm table-hover border"><thead><tr><th>Sözleşme</th><th>Müşteri</th><th>Plaka</th><th>Çıkış</th><th>Dönüş</th><th>Durum</th><th class="text-end">Kira</th><th class="text-end">Ek Hizmet</th><th class="text-end">Toplam</th></tr></thead><tbody>${K.length?K.slice().sort((x,y)=>String(y.cikisTarih).localeCompare(String(x.cikisTarih))).map(k=>`<tr><td>${E(k.sozlesmeNo)}</td><td>${E(k.musteriAd)}</td><td>${E(k.plaka)}</td><td>${E(k.cikisTarih)}</td><td>${E(k.gercekDonusTarih||k.donusTarih)}</td><td>${E(k.durum)}</td><td class="text-end">${TL(num(k.toplamTutar)-exT(k))}</td><td class="text-end">${TL(exT(k))}</td><td class="text-end fw-bold">${TL(k.toplamTutar)}</td></tr>`).join(''):'<tr><td colspan="9" class="text-center text-muted py-3">Bu dönemde sözleşme yok.</td></tr>'}</tbody></table></div></div>`;
 };
@@ -4763,7 +4765,7 @@ const n=v=>Number(v)||0,tl=v=>Math.round(v).toLocaleString('tr-TR')+' ₺',X=v=>
 // Tek gelir/gider tanımı: bütün ekranlar bunu kullanır
 window.GIDER_MI=m=>/gider|muayene|mtv|sigorta_islemleri|arac_lastikleri|assistans/i.test(m||'');
 window.hareketler=db=>{const g=(l,f)=>(l||[]).map(f);return[
- ...db.kiralar.filter(k=>k.durum!=='İptal').map(k=>[k.cikisTarih,'gelir',k.toplamTutar,k.plaka,(k.musteriAd||'')+' / '+(k.sozlesmeNo||'')]),
+ ...tahsilatHareketleri(db),
  ...g((db.digerIslemler||[]).filter(x=>GIDER_MI(x.modul)),x=>[x.tarih,'gider',x.tutar,x.aracPlaka||x.plaka,x.baslik||x.aciklama||'Gider']),
  ...g(db.servisler,x=>[x.tarih,'gider',x.tutar,x.plaka,x.islemTipi||'Servis']),
  ...g(db.hasarlar,x=>[x.tarih,'gider',x.tutar,x.plaka,'Hasar: '+(x.tur||'')]),
@@ -4798,9 +4800,9 @@ function ciz(){
  const fark=(s,o)=>!pa?'':o?`${s>=o?'▲':'▼'} %${Math.round(Math.abs(s-o)/Math.abs(o)*100)} önceki döneme göre`:'Önceki dönemde kayıt yok';
  const A=db.araclar,K=db.kiralar.filter(k=>k.durum!=='İptal'),acik=K.filter(k=>k.durum==='Açık');
  const u=b<bugun?b:bugun,gecen=u>=a?say(a,u):0,G={};
- A.forEach(v=>G[v.plaka]={p:v.plaka,d:new Set(),k:0,gelir:0,gider:0});
+ A.forEach(v=>G[v.plaka]={p:v.plaka,d:new Set(),k:0,ciro:0,gelir:0,gider:0});
  K.forEach(k=>{const v=G[k.plaka];if(!v||!k.cikisTarih)return;
-  if(k.cikisTarih>=a&&k.cikisTarih<=b)v.k++;
+  if(k.cikisTarih>=a&&k.cikisTarih<=b){v.k++;v.ciro+=n(k.toplamTutar);}
   let son=k.durum==='Açık'?ek(bugun,1):(k.gercekDonusTarih||k.donusTarih||k.cikisTarih);if(son<=k.cikisTarih)son=ek(k.cikisTarih,1);
   for(let x=k.cikisTarih>a?k.cikisTarih:a;x<son&&x<=u;x=ek(x,1))v.d.add(x);});
  S.forEach(h=>{const v=G[h[3]];if(v)v[h[1]]+=h[2];});
@@ -4814,22 +4816,24 @@ function ciz(){
  else for(let d=x;d<=y;d=ek(d,1))B.push({k:d,ad:mod==='ay'?String(+d.slice(8)):yz(d,{day:'numeric',month:'short'})});
  B.forEach(p=>{const l=(mod==='gun'?H:S).filter(h=>h[0].startsWith(p.k));p.g=top(l,'gelir');p.x=top(l,'gider');p.n=p.g-p.x;});
  const max=Math.max(1000,...B.map(p=>Math.max(p.g,p.x))),min=Math.min(0,...B.map(p=>p.n));
- const W=Math.max(720,B.length*26+70),w=(W-70)/B.length,Y=v=>10+(max-v)/(max-min)*200,cx=i=>66+i*w+w/2,bw=Math.min(18,w*.36),atla=Math.ceil(B.length*46/(W-70));
+ const W=Math.max(innerWidth<600?360:720,B.length*26+70),w=(W-70)/B.length,Y=v=>10+(max-v)/(max-min)*200,cx=i=>66+i*w+w/2,bw=Math.min(18,w*.36),atla=Math.ceil(B.length*46/(W-70));
  let c='';for(let i=0;i<=4;i++){const v=min+(max-min)*i/4;c+=`<line x1="64" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef2f7"/><text x="58" y="${Y(v)+4}" text-anchor="end">${Math.round(v).toLocaleString('tr-TR')}</text>`;}
  c+=`<line x1="64" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#94a3b8"/>`;
  B.forEach((p,i)=>{if(mod==='gun'&&p.k===gun)c+=`<rect x="${cx(i)-w/2}" y="10" width="${w}" height="200" fill="#dbeafe"/>`;
   [[p.g,'#16a34a',-bw],[p.x,'#ef4444',0]].forEach(([v,r,dx])=>c+=`<rect x="${cx(i)+dx}" y="${Y(v)}" width="${bw}" height="${Y(0)-Y(v)}" rx="3" fill="${r}"/>`);
   if(i%atla===0)c+=`<text x="${cx(i)}" y="230" text-anchor="middle">${p.ad}</text>`;});
  c+=`<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${B.map((p,i)=>cx(i)+','+Y(p.n)).join(' ')}"/>`;
- c+=B.map((p,i)=>`<circle cx="${cx(i)}" cy="${Y(p.n)}" r="3" fill="#2563eb"/><rect x="${cx(i)-w/2}" y="10" width="${w}" height="200" fill="transparent" style="cursor:pointer" onclick="anGit('${p.k}')"><title>${p.ad}\nGelir: ${tl(p.g)}\nGider: ${tl(p.x)}\nNet: ${tl(p.n)}</title></rect>`).join('');
+ c+=B.map((p,i)=>`<circle cx="${cx(i)}" cy="${Y(p.n)}" r="3" fill="#2563eb"/><rect x="${cx(i)-w/2}" y="10" width="${w}" height="200" fill="transparent" style="cursor:pointer" onclick="anGit('${p.k}')"><title>${p.ad}\nTahsilat: ${tl(p.g)}\nGider: ${tl(p.x)}\nNet: ${tl(p.n)}</title></rect>`).join('');
  // uyarılar
+  const tekrar={};S.filter(h=>h[1]==='gider'&&h[3]).forEach(h=>{const k=h[0]+'|'+h[3]+'|'+h[2];tekrar[k]=(tekrar[k]||0)+1;});
  const O=[],uy=(l,m,id,ad)=>l.length&&O.push(`<button type="button" class="an-uy" onclick="loadPage('${id}','${ad}')"><b>${l.length} ${m}</b><span>${X(l.slice(0,4).join(', '))}${l.length>4?' …':''}</span></button>`);
  uy(acik.filter(k=>k.donusTarih<bugun).map(k=>k.plaka),'kiralamanın dönüşü gecikti','donusu_gecikenler','Dönüşü Gecikenler');
  uy(A.flatMap(v=>[['trafikSigortaBitis','trafik'],['kaskoBitis','kasko'],['muayeneBitis','muayene']].filter(([f])=>v[f]&&v[f]<=ek(bugun,30)).map(f=>v.plaka+' '+f[1])),'sigorta/muayene süresi doluyor veya dolmuş','sigorta_kasko_yonetimi','Sigorta & Kasko');
  uy(A.filter(v=>(v.durum==='Kirada')!==acik.some(k=>k.plaka===v.plaka)).map(v=>v.plaka),'aracın durumu sözleşmeyle uyuşmuyor','tum_araclar','Tüm Araçlar');
- uy(A.filter(v=>!n(v.gunlukFiyat)).map(v=>v.plaka),'araçta günlük fiyat yok','tum_araclar','Tüm Araçlar');
+ uy(A.filter(v=>!n(v.gunlukFiyat)&&!n(v.haftalikFiyat)&&!n(v.aylikFiyat)&&![1,7,30].some(g=>window.tarifeFiyat&&tarifeFiyat(db,v.id,bugun,g))).map(v=>v.plaka),'araçta hiç fiyat yok','tum_araclar','Tüm Araçlar');
  uy(tarihsiz.map(h=>h[4]||h[3]||tl(h[2])),'tutarlı kaydın tarihi yok, hesaba girmiyor','ek_finans','Gelir / Gider Özeti');
- // ekran
+ uy(Object.keys(tekrar).filter(k=>tekrar[k]>1).map(k=>k.split('|')[1]+' '+yz(k.split('|')[0])),'olası çift gider kaydı (aynı gün, plaka, tutar)','ek_finans','Gelir / Gider Özeti');
+// ekran
  const kart=(l,v,alt)=>`<div><span>${l}</span><strong>${v}</strong><small>${alt||''}</small></div>`;
  const btn=(t,on,f)=>`<button type="button" class="btn btn-sm ${on?'btn-dark':'btn-outline-secondary'}" onclick="${f}">${t}</button>`;
  const inp=(i,t,v)=>`<input type="${t}" class="form-control form-control-sm w-auto" value="${v}" onchange="anTarih(${i},this.value)">`;
@@ -4843,13 +4847,14 @@ function ciz(){
  document.getElementById('app-workspace').innerHTML=renderBackHomeBar()+`<div class="an">
  <div class="an-bar"><div class="btn-group flex-wrap">${Object.entries(M).map(([k,v])=>btn(v,mod===k,`anSec('${k}')`)).join('')}</div>${sec}</div>
  <h5 class="fw-bold">${baslik}</h5>
- <div class="an-hero">${kart('Net kazanç',tl(gl-gd),fark(gl-gd,pg-px))}${kart('Gelir',tl(gl),fark(gl,pg))}${kart('Gider',tl(gd),fark(gd,px))}</div>
- <div class="an-alt">${kart('Kiralama',adet)}${kart('Doluluk','%'+dolu.toLocaleString('tr-TR',{maximumFractionDigits:1}))}${kart('Ortalama kiralama',adet?tl(gl/adet):'—')}${kart('Açık sözleşme alacağı',tl(acik.reduce((s,k)=>s+Math.max(0,n(k.toplamTutar)-n(k.onOdeme)),0)),'şu anki durum')}</div>
- <div class="card-panel mb-3"><div class="fw-bold mb-2"><span style="color:#16a34a">■ Gelir</span> <span class="ms-2" style="color:#ef4444">■ Gider</span> <span class="ms-2" style="color:#2563eb">● Net</span> <small class="text-muted fw-normal ms-2">Ayrıntı için sütuna tıklayın</small></div><div style="overflow-x:auto"><svg viewBox="0 0 ${W} 236" style="width:100%;min-width:${Math.min(W,1400)}px;font-size:11px;fill:#64748b">${c}</svg></div></div>
- <div class="row g-3 mb-3"><div class="col-lg-7"><div class="card-panel h-100"><h6 class="fw-bold">Araç performansı</h6>${tablo(['Plaka','Kiralama','Dolu gün','Gelir','Gider','Net'],V.map(v=>`<tr><td><b>${X(v.p)}</b></td><td>${v.k}</td><td>${v.d.size}</td><td>${tl(v.gelir)}</td><td>${tl(v.gider)}</td><td class="fw-bold ${v.gelir<v.gider?'text-danger':'text-success'}">${tl(v.gelir-v.gider)}</td></tr>`).join(''),'Bu dönemde araç hareketi yok.')}<div class="small text-muted mt-2">Hareketi olmayan araç: ${A.length-V.length}</div></div></div>
+ <div class="an-hero">${kart('Net kazanç',tl(gl-gd),fark(gl-gd,pg-px))}${kart('Tahsilat',tl(gl),fark(gl,pg))}${kart('Gider',tl(gd),fark(gd,px))}</div>
+ <div class="an-alt">${kart('Kiralama',adet)}${kart('Doluluk','%'+dolu.toLocaleString('tr-TR',{maximumFractionDigits:1}))}${kart('Sözleşme tutarı (tahakkuk)',tl(Object.values(G).reduce((s,v)=>s+v.ciro,0)))}${kart('Ortalama kiralama',adet?tl(Object.values(G).reduce((s,v)=>s+v.ciro,0)/adet):'—')}${kart('Toplam alacak',tl(alacaklar(db).reduce((s,x)=>s+x.kalan,0)),'tüm sözleşmeler, şu an')}${kart('Tutulan depozito',tl(depozitoToplam(db)),'gelir sayılmaz')}</div>
+ <div class="card-panel mb-3"><div class="fw-bold mb-2"><span style="color:#16a34a">■ Tahsilat</span> <span class="ms-2" style="color:#ef4444">■ Gider</span> <span class="ms-2" style="color:#2563eb">● Net</span> <small class="text-muted fw-normal ms-2">Ayrıntı için sütuna tıklayın</small></div><div style="overflow-x:auto"><svg viewBox="0 0 ${W} 236" style="width:100%;min-width:${Math.min(W,1400)}px;font-size:11px;fill:#64748b">${c}</svg></div></div>
+ <div class="row g-3 mb-3"><div class="col-lg-7"><div class="card-panel h-100"><h6 class="fw-bold">Araç performansı</h6>${tablo(['Plaka','Kiralama','Dolu gün','Sözleşme','Tahsilat','Gider','Net'],V.map(v=>`<tr><td><b>${X(v.p)}</b></td><td>${v.k}</td><td>${v.d.size}</td><td>${tl(v.ciro)}</td><td>${tl(v.gelir)}</td><td>${tl(v.gider)}</td><td class="fw-bold ${v.gelir<v.gider?'text-danger':'text-success'}">${tl(v.gelir-v.gider)}</td></tr>`).join(''),'Bu dönemde araç hareketi yok.')}<div class="small text-muted mt-2">Hareketi olmayan araç: ${A.length-V.length}</div></div></div>
  <div class="col-lg-5"><div class="card-panel h-100"><h6 class="fw-bold">Filo şu an (${A.length} araç)</h6><div class="d-flex rounded overflow-hidden mb-2" style="height:12px;background:#e2e8f0">${durum.map(d=>`<div style="flex:${d[1]} 0 0;background:${d[2]}"></div>`).join('')}</div>${durum.map(([l,s,r,id])=>`<button type="button" class="btn btn-sm btn-link text-decoration-none ps-0 me-2" style="color:${r}" onclick="loadPage('${id}','${l} Araçlar')">${l}: <b>${s}</b></button>`).join('')}${O.join('')}</div></div></div>
- <div class="card-panel"><h6 class="fw-bold">Dönem hareketleri (${S.length})</h6>${tablo(['Tarih','Tür','Plaka','Açıklama','Tutar'],[...S].sort((p,q)=>q[0].localeCompare(p[0])).map(h=>`<tr><td>${yz(h[0])}</td><td><span class="badge bg-${h[1]==='gelir'?'success':'danger'}">${h[1]==='gelir'?'Gelir':'Gider'}</span></td><td>${X(h[3])}</td><td>${X(h[4])}</td><td class="fw-bold">${tl(h[2])}</td></tr>`).join(''),'Bu dönemde gelir veya gider kaydı yok.')}</div>
- <div class="small text-muted mt-2">Gelir, sözleşme tutarının tamamı olarak çıkış tarihine yazılır. İptaller ve depozito dahil değildir.</div></div>`;
+ ${analizEk(db,Object.values(G))}
+  <div class="card-panel"><h6 class="fw-bold">Dönem hareketleri (${S.length})</h6>${tablo(['Tarih','Tür','Plaka','Açıklama','Tutar'],[...S].sort((p,q)=>q[0].localeCompare(p[0])).map(h=>`<tr><td>${yz(h[0])}</td><td><span class="badge bg-${h[1]==='gelir'?'success':'danger'}">${h[1]==='gelir'?'Tahsilat':'Gider'}</span></td><td>${X(h[3])}</td><td>${X(h[4])}</td><td class="fw-bold">${tl(h[2])}</td></tr>`).join(''),'Bu dönemde gelir veya gider kaydı yok.')}</div>
+ <div class="small text-muted mt-2">Tahsilat, paranın alındığı güne yazılır; iadeler düşülür, depozito dahil değildir. Net = tahsilat − kaydedilen gider (gider ödenmemiş olsa da sayılır).</div></div>`;
 }
 window.anSec=m=>{const t=getTodayStr();mod=m;if(m==='ozel'){bas=bas||t.slice(0,8)+'01';bit=bit||t;}ciz();};
 window.anKay=k=>{gun=kaydir(k);ciz();};
@@ -4955,6 +4960,83 @@ window.loadPage=function(id){
   } catch(e) { console.warn('modül ekranı', id, e); }
   return r;
 };
+})();
+</script>
+<script>
+// ===== TAHSİLAT DEFTERİ + AKTİF MENÜ =====
+(function(){
+const n=v=>Number(v)||0, para=v=>Math.round(n(v)*100)/100, tl=v=>para(v).toLocaleString('tr-TR')+' ₺';
+const X=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const TUR={tahsilat:'Tahsilat',iade:'Müşteriye iade',depozito:'Depozito alındı',depozito_iade:'Depozito iade'};
+const grupla=db=>{const m={};(db.odemeler||[]).forEach(o=>(m[o.kiraId]||(m[o.kiraId]=[])).push(o));return m;};
+// Eski sözleşmede ödeme kaydı yoksa ön ödeme, çıkış gününde alınmış sayılır
+const eski=k=>n(k.onOdeme)>0?[{id:'eski-'+k.id,kiraId:k.id,tarih:k.cikisTarih,tutar:n(k.onOdeme),tur:'tahsilat',yontem:k.odemeTipi||'-',aciklama:'Eski ön ödeme'}]:[];
+const liste=(db,k,m)=>(m||grupla(db))[k.id]||eski(k);
+const net=(l,a,b)=>para(l.filter(o=>!o.iptal).reduce((s,o)=>s+(o.tur===a?n(o.tutar):o.tur===b?-n(o.tutar):0),0));
+const alinan=l=>net(l,'tahsilat','iade'), depo=l=>net(l,'depozito','depozito_iade');
+window.tahsilatHareketleri=db=>{const m=grupla(db),R=[];
+  (db.kiralar||[]).forEach(k=>liste(db,k,m).forEach(o=>{if(o.iptal||(o.tur!=='tahsilat'&&o.tur!=='iade'))return;
+    R.push([o.tarih,'gelir',o.tur==='iade'?-n(o.tutar):n(o.tutar),k.plaka,(k.musteriAd||'')+' / '+(k.sozlesmeNo||'')+' / '+(o.yontem||'')]);}));
+  (db.rezervasyonlar||[]).forEach(r=>{if(r.durum==='Açık'&&n(r.onOdeme)>0)R.push([rezGunu(r.id),'gelir',n(r.onOdeme),r.plaka,(r.musteriAd||'')+' / '+(r.rezNo||'')+' ön ödeme']);});
+  return R;};
+const rezGunu=id=>{const d=new Date(Number(String(id).slice(0,13)));return isNaN(d)?'':[d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('-');};
+window.alacaklar=db=>{const m=grupla(db);return (db.kiralar||[]).filter(k=>k.durum!=='İptal').map(k=>({k,kalan:para(n(k.toplamTutar)-alinan(liste(db,k,m)))})).filter(x=>x.kalan>0).sort((a,b)=>b.kalan-a.kalan);};
+window.depozitoToplam=db=>{const m=grupla(db);return (db.kiralar||[]).reduce((s,k)=>s+depo(liste(db,k,m)),0);};
+// Sözleşmedeki "ödenen" alanı her zaman defterden hesaplanır
+const g0=window.getDB;
+window.getDB=function(){const db=g0(),m=grupla(db);(db.kiralar||[]).forEach(k=>{if(m[k.id])k.onOdeme=alinan(m[k.id]);});return db;};
+const kayit=o=>({...o,id:Date.now().toString()+Math.random().toString(36).slice(2,6),personel:currentUser.kullaniciAdi,zaman:new Date().toISOString()});
+
+const sk=window.saveKira;
+window.saveKira=function(e){const fd=new FormData(e.target),once=new Set(getDB().kiralar.map(k=>k.id)),rez=window.__rezConvActive;
+  sk.apply(this,arguments);
+  const db=getDB(),k=db.kiralar.find(k=>!once.has(k.id));if(!k||!(n(k.onOdeme)>0))return;
+  (db.odemeler||(db.odemeler=[])).push(kayit({kiraId:k.id,tarih:(rez&&rezGunu(rez))||getTodayStr(),tutar:n(k.onOdeme),tur:'tahsilat',yontem:fd.get('odemeTipi')||'-',aciklama:'Ön ödeme'}));saveDB(db);};
+const di=window.deleteItem;
+window.deleteItem=function(tb,id){if(tb==='kiralar'){const db=getDB(),k=db.kiralar.find(x=>x.id===id);
+    if(k){const l=liste(db,k);if(alinan(l)||depo(l)){showToast('Bu sözleşmede ödeme veya depozito var. Önce iade ya da iptal edin.','danger');return;}}}
+  return di.apply(this,arguments);};
+
+window.odemeAc=id=>{const db=getDB(),k=db.kiralar.find(x=>x.id===id);if(!k)return;
+  const l=liste(db,k),kalan=para(n(k.toplamTutar)-alinan(l));
+  document.getElementById('odemePencere')?.remove();
+  const kutu=(a,v)=>`<div class="col-6 col-md-3"><div class="border rounded p-2"><div class="small text-muted">${a}</div><b>${tl(v)}</b></div></div>`;
+  document.body.insertAdjacentHTML('beforeend',`<div id="odemePencere" style="position:fixed;inset:0;z-index:2500;background:rgba(15,23,42,.6);overflow:auto;padding:12px"><div class="bg-white rounded p-3 mx-auto" style="max-width:760px">
+  <div class="d-flex justify-content-between mb-2"><h6 class="fw-bold">${X(k.sozlesmeNo)} • ${X(k.plaka)} • ${X(k.musteriAd)}</h6><button type="button" class="btn-close" aria-label="Kapat" onclick="odemeKapat()"></button></div>
+  <div class="row g-2 mb-3">${kutu('Sözleşme',k.toplamTutar)}${kutu('Tahsil edilen',alinan(l))}${kutu('Kalan',kalan)}${kutu('Depozito',depo(l))}</div>
+  <form class="row g-2 mb-3" onsubmit="odemeKaydet(event,'${X(id)}')">
+   <div class="col-md-3"><select name="tur" class="form-select">${Object.entries(TUR).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></div>
+   <div class="col-md-3"><input name="tutar" type="number" step="0.01" min="0.01" class="form-control" placeholder="Tutar" required></div>
+   <div class="col-md-3"><input name="tarih" type="date" class="form-control" value="${getTodayStr()}" max="${getTodayStr()}" required></div>
+   <div class="col-md-3"><select name="yontem" class="form-select"><option>Nakit</option><option>Banka</option><option>Kredi kartı</option></select></div>
+   <div class="col-md-9"><input name="aciklama" class="form-control" placeholder="Açıklama / belge no"></div><div class="col-md-3"><button class="btn btn-success w-100">Kaydet</button></div></form>
+  <div class="table-responsive"><table class="table table-sm"><tr><th>Tarih</th><th>Tür</th><th>Yöntem</th><th>Tutar</th><th>Personel</th><th></th></tr>${l.map(o=>`<tr class="${o.iptal?'text-decoration-line-through text-muted':''}"><td>${X(o.tarih)}</td><td>${TUR[o.tur]||X(o.tur)}</td><td>${X(o.yontem)}</td><td>${tl(o.tutar)}</td><td>${X(o.personel||'-')}</td><td>${o.iptal?'İptal':`<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="odemeIptal('${X(id)}','${X(o.id)}')">İptal et</button>`}</td></tr>`).join('')||'<tr><td colspan="6" class="text-muted">Ödeme kaydı yok.</td></tr>'}</table></div></div></div>`);};
+window.odemeKapat=()=>{document.getElementById('odemePencere')?.remove();if(window.__cur)loadPage(...window.__cur);};
+const hazirla=(db,k)=>{db.odemeler||(db.odemeler=[]);if(!db.odemeler.some(o=>o.kiraId===k.id))db.odemeler.push(...eski(k));};
+window.odemeKaydet=(e,id)=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),db=getDB(),k=db.kiralar.find(x=>x.id===id);if(!k)return;
+  const l=liste(db,k),t=para(o.tutar);
+  if(!(t>0))return showToast('Tutar sıfırdan büyük olmalı.','danger');
+  if(o.tarih>getTodayStr())return showToast('İleri tarihli ödeme girilemez.','danger');
+  if(o.tur==='iade'&&t>alinan(l))return showToast('İade, tahsil edilenden fazla olamaz.','danger');
+  if(o.tur==='depozito_iade'&&t>depo(l))return showToast('İade, tutulan depozitodan fazla olamaz.','danger');
+  if(o.tur==='tahsilat'&&t>para(n(k.toplamTutar)-alinan(l))&&!confirm('Tutar kalan borçtan fazla. Kaydedilsin mi?'))return;
+  hazirla(db,k);db.odemeler.push(kayit({...o,tutar:t,kiraId:id}));saveDB(db);showToast('Ödeme kaydı gönderildi.');odemeAc(id);};
+window.odemeIptal=(id,oid)=>{if(getKademeSeviye(currentUser.kademe)<40)return showToast('İptal yetkiniz yok.','danger');
+  if(!confirm('Bu ödeme kaydı iptal edilsin mi?'))return;const db=getDB(),k=db.kiralar.find(x=>x.id===id);hazirla(db,k);
+  const o=db.odemeler.find(x=>x.id===oid);if(!o)return;Object.assign(o,{iptal:true,iptalEden:currentUser.kullaniciAdi});saveDB(db);odemeAc(id);};
+
+window.analizEk=(db,V)=>{const A=alacaklar(db),B=(db.sigortalar||[]).filter(s=>s.odemeDurumu&&s.odemeDurumu!=='Ödendi');
+  const kart=(b,s,bos)=>`<div class="col-lg-6"><div class="card-panel h-100"><h6 class="fw-bold">${b}</h6><div class="table-responsive" style="max-height:300px"><table class="table table-sm mb-0">${s||`<tr><td class="text-muted">${bos}</td></tr>`}</table></div></div></div>`;
+  const ilk=a=>V.filter(v=>v[a]>0).sort((x,y)=>y[a]-x[a]).slice(0,5).map(v=>`<tr><td>${X(v.p)}</td><td class="text-end">${tl(v[a])}</td></tr>`).join('');
+  return `<div class="row g-3 mb-3">${kart('En çok tahsilat getiren araçlar',ilk('gelir'),'Bu dönemde veri yok')}${kart('En çok gider oluşturan araçlar',ilk('gider'),'Bu dönemde veri yok')}
+  ${kart('Tahsil edilmemiş alacaklar',A.map(({k,kalan})=>`<tr><td>${X(k.sozlesmeNo)}<div class="small text-muted">${X(k.musteriAd)} • ${X(k.plaka)}</div></td><td class="text-end fw-bold">${tl(kalan)}</td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-success" onclick="odemeAc('${X(k.id)}')">Ödeme</button></td></tr>`).join(''),'Alacak yok')}
+  ${kart('Ödemesi bekleyen poliçeler',B.map(s=>`<tr><td>${X(s.plaka)} • ${X(s.tur)}<div class="small text-muted">${X(s.odemeDurumu)}</div></td><td class="text-end">${tl(s.tutar)}</td></tr>`).join(''),'Bekleyen poliçe yok')}</div>`;};
+
+const lp=window.loadPage;
+window.loadPage=function(id){const r=lp.apply(this,arguments);
+  const m=[...document.querySelectorAll('#sidebar .submenu-item')],s=m.find(a=>(a.getAttribute('onclick')||'').includes("'"+id+"'"));
+  if(s){m.forEach(a=>a.classList.remove('active'));s.classList.add('active');s.parentElement.classList.add('open');}
+  return r;};
 })();
 </script>
 </body>
