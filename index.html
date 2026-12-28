@@ -1570,14 +1570,14 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                 </div>
             </div>
             <div class="col-6 col-md">
-                <div class="stat-card clickable border-start border-4 border-warning" onclick="document.getElementById('dash-kiradakiler-box').scrollIntoView({behavior:'smooth'})">
+                <div class="stat-card clickable border-start border-4 border-warning" onclick="loadPage('kiradaki_araclar', 'Kiradaki Araçlar', 'Kira')">
                     <div class="text-muted small fw-bold">KİRADAKİ ARAÇLAR</div>
                     <div class="fs-3 fw-bold mt-1 text-warning">${kiradakiAracList.length}</div>
-                    <div class="small text-primary mt-1 fw-semibold">Boşa al ↓</div>
+                    <div class="small text-primary mt-1 fw-semibold">Listeyi aç, boşa al</div>
                 </div>
             </div>
             <div class="col-6 col-md">
-                <div class="stat-card clickable border-start border-4 border-secondary" onclick="loadPage('tum_araclar', 'Tüm Araçlar', 'Araçlar')">
+                <div class="stat-card clickable border-start border-4 border-secondary" onclick="loadPage('tum_araclar', 'Tüm Araçlar', 'Araçlar');aracFiltre('Serviste')">
                     <div class="text-muted small fw-bold">SANAYİDE</div>
                     <div class="fs-3 fw-bold mt-1 text-secondary">${sanayiArac}</div>
                     <div class="small text-muted mt-1">Servisteki araçlar →</div>
@@ -1599,13 +1599,8 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
             </div>
         </div>
 
-        ${gecikenList.length > 0 ? `
-        <div class="card-panel border-danger border-2 mb-4 bg-danger bg-opacity-10">
-            <h6 class="fw-bold text-danger mb-2"><i class="fa-solid fa-triangle-exclamation me-2 blink-badge"></i>DÖNÜŞÜ GECİKEN ARAÇLAR</h6>
-            ${renderKiraTable(gecikenList, true, 'dashboard', 'Ana Sayfa')}
-        </div>` : ''}
-
-        <div class="card-panel mb-4">
+        <details class="card-panel mb-4" ${window.__cdAcik?'open':''} ontoggle="window.__cdAcik=this.open">
+            <summary class="fw-bold mb-2" style="cursor:pointer">Çıkanlar (${cikanlarFiltered.length}) & Dönecekler (${doneceklerFiltered.length}), ${rangeLabel}: listeyi aç</summary>
             <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3 flex-wrap gap-2">
                 <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-calendar-day text-primary me-2"></i>Çıkanlar & Dönecekler <span class="badge bg-light text-primary border ms-1">${rangeLabel}</span></h6>
                 <div class="btn-group" role="group">
@@ -1615,24 +1610,16 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
                 </div>
             </div>
             <div class="row g-3">
-                <div class="col-md-6">
+                <div class="col-12">
                     <div class="fw-bold small text-primary mb-2"><i class="fa-solid fa-arrow-right-from-bracket me-1"></i>Çıkanlar (${cikanlarFiltered.length})</div>
                     ${renderKiraTable(cikanlarFiltered, false)}
                 </div>
-                <div class="col-md-6">
+                <div class="col-12">
                     <div class="fw-bold small text-success mb-2"><i class="fa-solid fa-arrow-right-to-bracket me-1"></i>Dönecekler (${doneceklerFiltered.length})</div>
                     ${renderKiraTable(doneceklerFiltered, true, 'dashboard', 'Ana Sayfa')}
                 </div>
             </div>
-        </div>
-
-        <div class="card-panel" id="dash-kiradakiler-box">
-            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2 flex-wrap gap-2">
-                <h6 class="fw-bold mb-0"><i class="fa-solid fa-car-on text-warning me-2"></i>Kiradaki Araçlar (Sözleşmeyi Kapat & Boşa Al)</h6>
-                <button class="btn btn-sm btn-primary" onclick="loadPage('yeni_kira', 'Yeni Kira Sözleşmesi', 'Kira')">+ Yeni Kira</button>
-            </div>
-            ${renderKiraTable(kiradakiAracList, true, 'dashboard', 'Ana Sayfa')}
-        </div>`;
+        </details>`;
         return;
     }
 
@@ -1929,6 +1916,8 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         if (pageId === 'bugun_cikanlar') list = list.filter(k => k.cikisTarih === today);
         if (pageId === 'bugun_donecekler') list = list.filter(k => k.durum === 'Açık' && k.donusTarih === today);
         if (pageId === 'bugun_donenler') list = list.filter(k => k.durum && k.durum.toLowerCase().includes('kapal') && k.gercekDonusTarih === today);
+        const z = (k, t) => `${k[t + 'Tarih']} ${k[t + 'Saat'] || ''}`;
+        list = [...list].sort((a, b) => ['kiradaki_araclar', 'donusu_gecikenler'].includes(pageId) ? z(a, 'donus').localeCompare(z(b, 'donus')) : z(b, 'cikis').localeCompare(z(a, 'cikis')));
 
         ws.innerHTML = `
         ${renderBackHomeBar(`
@@ -1937,6 +1926,8 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
         <div class="card-panel">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <span class="badge bg-secondary">Sözleşme Sayısı: ${list.length}</span>
+                <span class="small fw-bold mx-2">Toplam: ${list.reduce((t,k)=>t+Number(k.toplamTutar||0),0).toLocaleString('tr-TR')} ₺, kalan alacak: ${list.reduce((t,k)=>t+Math.max(0,Number(k.toplamTutar||0)-Number(k.onOdeme||0)),0).toLocaleString('tr-TR')} ₺</span>
+                <input type="search" class="form-control form-control-sm" style="max-width:280px" placeholder="Plaka, müşteri, telefon, TC ara" oninput="kiraAra(this.value)">
             </div>
             ${renderKiraTable(list, true, pageId, title)}
         </div>`;
@@ -2096,56 +2087,36 @@ function loadPage(pageId, title, category = 'Ana Sayfa', el = null) {
 // 7. TABLOLAR VE KAYIT İŞLEMLERİ
 // ==========================================
 function renderKiraTable(list, showActions = false, pageId = '', title = '') {
+    const E = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const TL = n => Number(n || 0).toLocaleString('tr-TR') + ' ₺';
+    const fark = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
     return `
-    <div class="table-responsive">
-        <table class="table table-hover border">
-            <thead>
-                <tr><th>Sözleşme</th><th>Araç & Teknik Grup</th><th>Sürücüler & Müşteri</th><th>Çıkış / Dönüş</th><th>Tutar / Fatura</th><th>Durum</th>${showActions ? '<th>İşlem</th>' : ''}</tr>
-            </thead>
-            <tbody>
-                ${list.length === 0 ? `<tr><td colspan="7" class="text-center text-muted py-4">Kayıt bulunmuyor.</td></tr>` :
-                list.map(k => {
-                    const overdue = isKiraOverdue(k);
-                    const gecikmeGun = overdue ? Math.max(1, getDelayDays(k.donusTarih)) : 0;
-                    const surucuSayisi = k.suruculer ? k.suruculer.length : 1;
-                    const isClosed = k.durum && k.durum.toLowerCase().includes('kapal');
-                    return `
-                    <tr class="${overdue ? 'table-danger' : ''}">
-                        <td class="fw-bold small">${k.sozlesmeNo}<br><span class="text-muted fw-normal">${k.cikisLokasyon || ''}</span></td>
-                        <td>
-                            <span class="badge bg-dark fs-6">${k.plaka}</span>
-                            <div class="small fw-semibold text-primary mt-1">${k.aracLabel || ''}</div>
-                        </td>
-                        <td>
-                            <div class="fw-bold">${k.musteriAd}</div>
-                            <small class="text-muted">${k.telefon || ''} • <span class="badge bg-light text-dark border">${surucuSayisi} Sürücü</span></small>
-                        </td>
-                        <td class="small">
-                            Çıkış: ${k.cikisTarih} ${k.cikisSaat || ''}<br>
-                            Dönüş: <b>${k.donusTarih} ${k.donusSaat || ''}</b>
-                            ${isClosed && k.gercekDonusTarih ? `<br><span class="text-success">Teslim: ${k.gercekDonusTarih} (${k.donusKm || k.cikisKm} km)</span>` : ''}
-                        </td>
-                        <td>
-                            <div class="fw-bold text-success">${Number(k.toplamTutar).toLocaleString('tr-TR')} ₺</div>
-                            <button type="button" class="btn btn-xs py-0 px-1 mt-1 badge ${k.faturaKesildi ? 'bg-success' : 'bg-outline-secondary text-danger border border-danger'}" onclick="toggleKiraFatura('${k.id}', '${pageId}', '${title}')">
-                                <i class="fa-solid ${k.faturaKesildi ? 'fa-check' : 'fa-file-invoice'} me-1"></i>${k.faturaKesildi ? 'Fatura Kesildi' : 'Fatura Kesilmedi'}
-                            </button>
-                        </td>
-                        <td>
-                            ${overdue
-                                ? `<span class="badge bg-danger blink-badge"><i class="fa-solid fa-clock me-1"></i>GECİKTİ (${gecikmeGun} Gün)</span>`
-                                : (k.durum === 'Açık' ? `<span class="badge bg-warning text-dark">Kirada</span>` : `<span class="badge bg-secondary">Kapalı</span>`)}
-                        </td>
-                        ${showActions ? `<td>
-                            <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="odemeAc('${k.id}')"><i class="fa-solid fa-money-bill-wave me-1"></i>Ödeme</button>
-                            ${k.durum === 'Açık' ? `<button class="btn btn-sm btn-success fw-bold me-1" onclick="openCloseKiraModal('${k.id}')"><i class="fa-solid fa-key me-1"></i>Boşa Al</button><button class="btn btn-sm btn-outline-primary me-1" title="Süreyi Uzat" onclick="sureUzat('${k.id}')"><i class="fa-solid fa-calendar-plus"></i></button>` : ''}
-                            <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kiralar', '${k.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
-                        </td>` : ''}
-                    </tr>`;
-                }).join('')}
-            </tbody>
-        </table>
-    </div>`;
+    <div class="table-responsive"><table class="table table-hover border kira-tablo">
+        <thead><tr><th>Sözleşme</th><th>Araç</th><th>Müşteri</th><th>Çıkış / Dönüş</th><th>Tutar / Ödeme</th><th>Durum</th>${showActions ? '<th>İşlem</th>' : ''}</tr></thead>
+        <tbody>${list.length === 0 ? `<tr><td colspan="7" class="text-center text-muted py-4">Kayıt bulunmuyor.</td></tr>` : list.map(k => {
+            const gecik = isKiraOverdue(k), gun = getDelayDays(k.donusTarih), kalanGun = fark(getTodayStr(), k.donusTarih);
+            const kalan = Number(k.toplamTutar || 0) - Number(k.onOdeme || 0);
+            const sure = gun ? gun + ' gün' : Math.max(1, Math.floor((Date.now() - new Date(`${k.donusTarih}T${k.donusSaat || '23:59'}`)) / 36e5)) + ' saat';
+            return `<tr class="${gecik ? 'table-danger' : ''}">
+            <td class="small"><b>${E(k.sozlesmeNo)}</b><br>${E(k.cikisLokasyon)}${k.rezNo ? '<br>Rez: ' + E(k.rezNo) : ''}<br><span class="text-muted">${E(k.personel)}</span></td>
+            <td class="small"><span class="badge bg-dark fs-6">${E(k.plaka)}</span><div class="fw-semibold text-primary">${E(k.aracLabel)}</div>Çıkış KM: ${E(k.cikisKm)}<br>Limit: ${E(k.kmLimit || '-')} km/gün<br>Yakıt: ${E(k.cikisYakit || '-')}</td>
+            <td class="small"><b>${E(k.musteriAd)}</b><br>TC/Pasaport: ${E(k.tcNo || '-')}<br><a href="tel:${E(k.telefon)}">${E(k.telefon)}</a><br>${k.suruculer?.length || 1} sürücü${k.notlar ? '<br><span class="text-muted">Not: ' + E(k.notlar) + '</span>' : ''}</td>
+            <td class="small">Çıkış: ${E(k.cikisTarih)} ${E(k.cikisSaat)}<br>Dönüş: <b>${E(k.donusTarih)} ${E(k.donusSaat)}</b><br>Süre: ${Math.max(1, fark(k.cikisTarih, k.donusTarih))} gün${k.durum !== 'Açık' && k.gercekDonusTarih ? `<br><span class="text-success">Teslim: ${E(k.gercekDonusTarih)} (${E(k.donusKm || k.cikisKm)} km)</span>` : ''}</td>
+            <td class="small text-nowrap"><b>${TL(k.toplamTutar)}</b><br>Ödenen: ${TL(k.onOdeme)}<br><span class="fw-bold ${kalan > 0 ? 'text-danger' : 'text-success'}">Kalan: ${TL(kalan)}</span><br>Depozito: ${TL(k.depozito)}<br>
+                <button type="button" class="btn btn-xs py-0 px-1 mt-1 badge ${k.faturaKesildi ? 'bg-success' : 'text-danger border border-danger'}" onclick="toggleKiraFatura('${k.id}', '${pageId}', '${title}')">${k.faturaKesildi ? 'Fatura Kesildi' : 'Fatura Kesilmedi'}</button></td>
+            <td>${gecik ? `<span class="badge bg-danger blink-badge">GECİKTİ (${sure})</span>` : k.durum === 'Açık' ? `<span class="badge bg-warning text-dark">Kirada</span><div class="small">${kalanGun > 0 ? kalanGun + ' gün kaldı' : 'Bugün dönecek'}</div>` : '<span class="badge bg-secondary">Kapalı</span>'}</td>
+            ${showActions ? `<td>
+                <button type="button" class="btn btn-sm btn-outline-success me-1" onclick="odemeAc('${k.id}')"><i class="fa-solid fa-money-bill-wave me-1"></i>Ödeme</button>
+                ${k.durum === 'Açık' ? `<button class="btn btn-sm btn-success fw-bold me-1" onclick="openCloseKiraModal('${k.id}')"><i class="fa-solid fa-key me-1"></i>Boşa Al</button><button class="btn btn-sm btn-outline-primary me-1" title="Süreyi Uzat" onclick="sureUzat('${k.id}')"><i class="fa-solid fa-calendar-plus"></i></button>` : ''}
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('kiralar', '${k.id}', '${pageId}', '${title}')"><i class="fa-solid fa-trash"></i></button>
+            </td>` : ''}</tr>`;
+        }).join('')}</tbody>
+    </table></div>`;
+}
+
+function kiraAra(q) {
+    const n = t => t.toLocaleLowerCase('tr').replaceAll('ı', 'i');
+    document.querySelectorAll('#app-workspace .kira-tablo tbody tr').forEach(r => r.hidden = !n(r.textContent).includes(n(q)));
 }
 
 function renderRezTable(list, showActions = false, pageId = '', title = '') {
@@ -2500,6 +2471,8 @@ function openCloseKiraModal(kiraId) {
     const cf = document.getElementById('closeFatura');
     if (cf) cf.checked = !!kira.faturaKesildi;
     document.getElementById('closeKiraInfo').innerHTML = `<b>Plaka:</b> ${kira.plaka} | <b>Müşteri:</b> ${kira.musteriAd} | <b>Çıkış KM:</b> ${kira.cikisKm}`;
+    document.getElementById('closeNot').value = '';
+    document.getElementById('closeYakit').selectedIndex = 0;
     calcCloseExtra();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('closeKiraModal')).show();
 }
@@ -3053,7 +3026,7 @@ NEW.rez_kaynak_raporu=(ws,db)=>{const g={};db.rezervasyonlar.forEach(r=>{const k
  ws.innerHTML=bar()+tbl(['Kaynak','Toplam Rez.','Açık','Toplam Tutar'],Object.keys(g).map(k=>`<tr><td class="fw-bold">${E(k)}</td><td>${g[k].n}</td><td>${g[k].a}</td><td class="fw-bold text-success">${TL(g[k].t)}</td></tr>`));};
 
 function uyarilar(db){const t=T(),u=[],s30=addDaysStr(30);
- db.kiralar.filter(k=>k.durum==='Açık'&&k.donusTarih<t).forEach(k=>u.push({c:'danger',x:`${k.plaka} • ${k.musteriAd} dönüşü ${getDelayDays(k.donusTarih)} gün gecikti.`}));
+ db.kiralar.filter(isKiraOverdue).forEach(k=>u.push({c:'danger',x:`${k.plaka} • ${k.musteriAd} dönüşü gecikti (${k.donusTarih} ${k.donusSaat||''}).`}));
  db.araclar.forEach(a=>[['Trafik sigortası',a.trafikSigortaBitis],['Kasko',a.kaskoBitis],['Muayene',a.muayeneBitis]].forEach(([n,d])=>{if(d&&d<t)u.push({c:'danger',x:`${a.plaka} ${n} süresi doldu (${d}).`});else if(d&&d<=s30)u.push({c:'warning',x:`${a.plaka} ${n} 30 gün içinde bitiyor (${d}).`});}));
  db.rezervasyonlar.filter(r=>r.durum==='Açık'&&!r.aracId&&r.alisTarih<=addDaysStr(3)&&r.iadeTarih>=t).forEach(r=>u.push({c:'warning',x:`${r.rezNo} (${r.musteriAd}) ${r.alisTarih} tarihli rezervasyona araç atanmamış.`}));
  const nf=db.kiralar.filter(k=>!k.faturaKesildi).length;if(nf)u.push({c:'info',x:`${nf} sözleşmenin faturası kesilmemiş.`});
@@ -3070,7 +3043,7 @@ window.aiAsk=()=>{const q=document.getElementById('aiQ').value.toLowerCase().tri
  const qq=q.replace(/\s/g,''),a=db.araclar.find(x=>qq.includes(x.plaka.toLowerCase().replace(/\s/g,'')));
  if(a){const k=kiraOf(db,a),r=rezList(db,a)[0];h=`<b>${E(a.plaka)}</b> (${E(formatAracFullLabel(a))}): <b>${dn(a.durum)}</b>.${k?` Kiracı ${E(k.musteriAd)}, dönüş ${k.donusTarih}.`:''}${r?` Sonraki rezervasyon ${r.alisTarih}–${r.iadeTarih} (${E(r.musteriAd)}).`:''} Belgeler: trafik ${a.trafikSigortaBitis||'-'}, kasko ${a.kaskoBitis||'-'}, muayene ${a.muayeneBitis||'-'}.`;}
  else if(/en çok|en az|sat|zarar|k[aâ]r /.test(q))h=perfOzet(db);
- else if(/gecik/.test(q)){const g=db.kiralar.filter(k=>k.durum==='Açık'&&k.donusTarih<t);h=g.length?`${g.length} geciken: `+g.map(k=>`${E(k.plaka)} (${getDelayDays(k.donusTarih)} gün)`).join(', '):'Geciken araç yok.';}
+ else if(/gecik/.test(q)){const g=db.kiralar.filter(isKiraOverdue);h=g.length?`${g.length} geciken: `+g.map(k=>`${E(k.plaka)} (${getDelayDays(k.donusTarih)} gün)`).join(', '):'Geciken araç yok.';}
  else if(/sanayi|servis|bakım|bakim/.test(q))h=`Sanayide ${s.sanayi} araç: ${P(db.araclar.filter(x=>x.durum==='Serviste').map(x=>x.plaka))}`;
  else if(/rezerv/.test(q))h=`Rezervasyonda ${s.rez} araç: ${P(db.araclar.filter(x=>rezList(db,x).length).map(x=>x.plaka))}${s.atanmamis?`<br>Araç atanmamış ${s.atanmamis} rezervasyon var.`:''}`;
  else if(/kira/.test(q))h=`Kirada ${s.kirada} araç: ${P(db.araclar.filter(x=>x.durum==='Kirada').map(x=>x.plaka))}`;
@@ -3216,7 +3189,7 @@ const _sr=window.saveRezervasyon;
 window.saveRezervasyon=function(e){const fd=new FormData(e.target);if(!ekKontrol(fd,getDB(),'rez',null)){e.preventDefault();return;}return _sr.apply(this,arguments);};
 const _lp3=window.loadPage;
 window.loadPage=function(id){const r=_lp3.apply(this,arguments);
- if(id==='dashboard'&&currentUser&&window.uyarilar){const u=window.uyarilar(getDB()).filter(x=>x.c!=='secondary'),w3=document.getElementById('app-workspace');if(w3&&u.length)w3.insertAdjacentHTML('beforeend','<div class="card-panel mt-4"><h6 class="fw-bold mb-2"><i class="fa-solid fa-bell text-warning me-2"></i>Uyarılar ('+u.length+')</h6>'+u.slice(0,12).map(x=>'<div class="alert alert-'+x.c+' py-1 px-2 small mb-1">'+E(x.x)+'</div>').join('')+(u.length>12?'<div class="small text-muted">+'+(u.length-12)+' uyarı daha var; tamamı Yapay Zeka Asistanı\'nda.</div>':'')+'</div>');}
+ if(id==='dashboard'&&currentUser&&window.uyarilar){const u=window.uyarilar(getDB()).filter(x=>x.c!=='secondary'&&!x.x.includes('gecikti')),w3=document.getElementById('app-workspace');if(w3&&u.length)w3.insertAdjacentHTML('beforeend','<details class="card-panel mt-4"><summary class="fw-bold" style="cursor:pointer"><i class="fa-solid fa-bell text-warning me-2"></i>Uyarılar ('+u.length+')</summary>'+u.slice(0,12).map(x=>'<div class="alert alert-'+x.c+' py-1 px-2 small mb-1">'+E(x.x)+'</div>').join('')+(u.length>12?'<div class="small text-muted">+'+(u.length-12)+' uyarı daha var; tamamı Yapay Zeka Asistanı\'nda.</div>':'')+'</details>');}
  if(id==='yeni_kira'){window.__rezConvActive=window.__rezConvId||null;const P=window.__rezPre;window.__rezConvId=null;window.__rezPre=null;
   if(P){const set=(n,v)=>{const f=document.querySelector('#app-workspace [name="'+n+'"]');if(f&&v)f.value=v;};
    ['tcNo','depozito','onOdeme','notlar'].forEach(n=>set(n,P[n]));
@@ -4830,7 +4803,7 @@ function ciz(){
  // uyarılar
   const tekrar={};S.filter(h=>h[1]==='gider'&&h[3]).forEach(h=>{const k=h[0]+'|'+h[3]+'|'+h[2];tekrar[k]=(tekrar[k]||0)+1;});
  const O=[],uy=(l,m,id,ad)=>l.length&&O.push(`<button type="button" class="an-uy" onclick="loadPage('${id}','${ad}')"><b>${l.length} ${m}</b><span>${X(l.slice(0,4).join(', '))}${l.length>4?' …':''}</span></button>`);
- uy(acik.filter(k=>k.donusTarih<bugun).map(k=>k.plaka),'kiralamanın dönüşü gecikti','donusu_gecikenler','Dönüşü Gecikenler');
+ uy(acik.filter(isKiraOverdue).map(k=>k.plaka),'kiralamanın dönüşü gecikti','donusu_gecikenler','Dönüşü Gecikenler');
  uy(A.flatMap(v=>[['trafikSigortaBitis','trafik'],['kaskoBitis','kasko'],['muayeneBitis','muayene']].filter(([f])=>v[f]&&v[f]<=ek(bugun,30)).map(f=>v.plaka+' '+f[1])),'sigorta/muayene süresi doluyor veya dolmuş','sigorta_kasko_yonetimi','Sigorta & Kasko');
  uy(A.filter(v=>(v.durum==='Kirada')!==acik.some(k=>k.plaka===v.plaka)).map(v=>v.plaka),'aracın durumu sözleşmeyle uyuşmuyor','tum_araclar','Tüm Araçlar');
  uy(A.filter(v=>!n(v.gunlukFiyat)&&!n(v.haftalikFiyat)&&!n(v.aylikFiyat)&&![1,7,30].some(g=>window.tarifeFiyat&&tarifeFiyat(db,v.id,bugun,g))).map(v=>v.plaka),'araçta hiç fiyat yok','tum_araclar','Tüm Araçlar');
